@@ -49,7 +49,7 @@ function runNpm(
   }
 }
 
-async function testAgainstFreshDatabase() {
+async function testAgainstFreshDatabase(suite: "integration" | "e2e") {
   const adminUrl = readTestAdminUrl();
   // This identifier has a fixed prefix and a random hexadecimal suffix.
   const databaseName = `khancoal_${randomBytes(8).toString("hex")}_test`;
@@ -75,12 +75,13 @@ async function testAgainstFreshDatabase() {
     };
 
     runNpm("db:migrate", environment);
-    runNpm(
-      "test:integration:prepared",
-      environment,
-      process.env.RUN_INTEGRATION_COVERAGE === "1" ? ["--coverage"] : [],
-    );
-    if (process.env.RUN_BROWSER_TESTS === "1") {
+    if (suite === "integration") {
+      runNpm(
+        "test:integration:prepared",
+        environment,
+        process.env.RUN_INTEGRATION_COVERAGE === "1" ? ["--coverage"] : [],
+      );
+    } else {
       runNpm("test:e2e:prepared", environment);
     }
   } finally {
@@ -94,7 +95,13 @@ async function testAgainstFreshDatabase() {
   }
 }
 
-testAgainstFreshDatabase().catch((error: unknown) => {
+async function runSuites() {
+  await testAgainstFreshDatabase("integration");
+  if (process.env.RUN_BROWSER_TESTS === "1")
+    await testAgainstFreshDatabase("e2e");
+}
+
+runSuites().catch((error: unknown) => {
   console.error(
     error instanceof Error
       ? error.message

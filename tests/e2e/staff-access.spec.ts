@@ -244,7 +244,7 @@ test("Owner records opening balances and configures company settings", async ({
   await expect(
     page.getByRole("heading", { name: "Browser Colliery", exact: true }),
   ).toBeVisible();
-  await page.goto("/suppliers");
+  await page.goto("/suppliers?search=Browser+Colliery");
   const supplier = page.getByRole("row", { name: /Browser Colliery/ });
   await expect(supplier).toContainText(/4,000\.50/);
   await expect(supplier).toContainText(/QA-15/);

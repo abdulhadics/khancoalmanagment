@@ -107,7 +107,12 @@ export function NotificationBell({
         variant="ghost"
         size="icon"
         type="button"
-        aria-label="Notifications"
+        aria-label={
+          unreadCount
+            ? `Notifications, ${unreadCount > 9 ? "9+" : unreadCount} unread`
+            : "Notifications"
+        }
+        aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
         className="relative"
       >
