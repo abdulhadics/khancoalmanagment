@@ -36,6 +36,8 @@ import { readDocumentDisplayPreferences } from "@/server/settings/company";
 import { voidSalesOrders } from "./actions";
 import {
   SalesBulkVoidForm,
+  SalesSelection,
+  SalesExportLink,
   SelectAllSalesOrders,
   SelectSalesOrder,
 } from "./bulk-void-form";
@@ -240,10 +242,12 @@ function SortHeading({
 function SalesTable({
   data,
   allowVoid,
+  canSelect,
   prefs,
 }: {
   data: Data;
   allowVoid: boolean;
+  canSelect: boolean;
   prefs: Awaited<ReturnType<typeof readDocumentDisplayPreferences>>;
 }) {
   const money = (value: string) => formatCurrency(value, prefs);
@@ -259,7 +263,7 @@ function SalesTable({
         <caption className="sr-only">{t.title}</caption>
         <thead className="border-b border-border bg-muted/65 text-muted-foreground">
           <tr>
-            {allowVoid && (
+            {canSelect && (
               <th scope="col" className={cell}>
                 <SelectAllSalesOrders />
               </th>
@@ -284,7 +288,7 @@ function SalesTable({
         <tbody className="divide-y divide-border">
           {data.rows.map((row) => (
             <tr key={row.id} className="hover:bg-muted/35">
-              {allowVoid && (
+              {canSelect && (
                 <td className={cell}>
                   <SelectSalesOrder
                     value={`${row.id}:${row.revisionNo}`}
@@ -366,7 +370,7 @@ function SalesTable({
           <tr>
             <th
               scope="row"
-              colSpan={allowVoid ? 7 : 6}
+              colSpan={canSelect ? 7 : 6}
               className={`${cell} text-start`}
             >
               {t.totals}
@@ -436,10 +440,20 @@ export default async function SalesDetailsPage({
   returnQuery.set("page", String(data.page));
   const voided = Number(query.voided);
   const bulkRequestKey = randomUUID();
-  const table = <SalesTable data={data} allowVoid={allowVoid} prefs={prefs} />;
+  const table = (
+    <SalesTable
+      data={data}
+      allowVoid={allowVoid}
+      canSelect={allowVoid || can(actor.roleCode, "reports.export")}
+      prefs={prefs}
+    />
+  );
 
   return (
-    <>
+    <SalesSelection
+      key={bulkRequestKey}
+      choices={data.rows.map((row) => `${row.id}:${row.revisionNo}`)}
+    >
       <header className="page-heading flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1>{t.title}</h1>
@@ -448,20 +462,21 @@ export default async function SalesDetailsPage({
         {can(actor.roleCode, "reports.export") && data.total > 0 && (
           <div className="flex gap-2">
             <Button asChild variant="outline" size="sm">
-              <a href={`/details/sales/export?format=csv&${exportQuery}`}>
+              <SalesExportLink
+                href={`/details/sales/export?format=csv&${exportQuery}`}
+              >
                 <FileDown size={16} aria-hidden />
                 {t.exportCsv}
-              </a>
+              </SalesExportLink>
             </Button>
             <Button asChild variant="outline" size="sm">
-              <a
-                target="_blank"
-                rel="noopener"
+              <SalesExportLink
+                print
                 href={`/details/sales/export?format=pdf&${exportQuery}`}
               >
                 <Printer size={16} aria-hidden />
                 {t.exportPdf}
-              </a>
+              </SalesExportLink>
             </Button>
           </div>
         )}
@@ -493,7 +508,6 @@ export default async function SalesDetailsPage({
               <SalesBulkVoidForm
                 key={bulkRequestKey}
                 requestKey={bulkRequestKey}
-                choices={data.rows.map((row) => `${row.id}:${row.revisionNo}`)}
                 action={voidSalesOrders.bind(null, returnQuery.toString())}
               >
                 {table}
@@ -546,6 +560,6 @@ export default async function SalesDetailsPage({
           </nav>
         )}
       </div>
-    </>
+    </SalesSelection>
   );
 }

@@ -79,6 +79,23 @@ afterAll(async () => {
 });
 
 describe("customer master data on PostgreSQL", () => {
+  it("pages matching customers eight at a time and clamps the last page", async () => {
+    for (let i = 0; i < 9; i++)
+      await createCustomer(
+        database,
+        accountant,
+        context,
+        defaultInput("Pager " + i),
+      );
+    const filter = { q: prefix + " Pager", status: "active" as const };
+    for (const user of [operator, accountant]) {
+      const a = await listCustomers(database, user, { ...filter, page: 1 });
+      const b = await listCustomers(database, user, { ...filter, page: 500 });
+      expect(a.rows).toHaveLength(8);
+      expect(b).toMatchObject({ page: 2, lastPage: 2, matchedCount: 9 });
+      expect(new Set([...a.rows, ...b.rows].map((row) => row.id)).size).toBe(9);
+    }
+  });
   it("deduplicates customer creation and retains one exact, dated opening posting", async () => {
     const input = {
       ...defaultInput("Opening"),

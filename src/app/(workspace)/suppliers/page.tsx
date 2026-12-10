@@ -1,3 +1,4 @@
+import { ListPager } from "@/components/workspace/list-pager";
 import { Building2, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { PartyActions } from "@/components/workspace/party-actions";
@@ -72,48 +73,6 @@ function SupplierFilters({
         </Button>
       )}
     </form>
-  );
-}
-
-function SupplierPager({
-  page,
-  pages,
-  total,
-  search,
-  status,
-}: {
-  page: number;
-  pages: number;
-  total: number;
-  search: string;
-  status?: string;
-}) {
-  if (pages <= 1) return null;
-  function href(nextPage: number) {
-    const params = new URLSearchParams({ page: String(nextPage) });
-    if (search) params.set("search", search);
-    if (status && status !== "all") params.set("status", status);
-    return `/suppliers?${params}`;
-  }
-  return (
-    <nav
-      aria-label={t.title}
-      className="flex flex-wrap items-center justify-between gap-3 border-t border-border p-3 text-sm"
-    >
-      <p className="text-muted-foreground">{t.page(page, pages, total)}</p>
-      <div className="flex gap-2">
-        {page > 1 && (
-          <Button variant="outline" className="h-8 px-3" asChild>
-            <Link href={href(page - 1)}>{t.previous}</Link>
-          </Button>
-        )}
-        {page < pages && (
-          <Button variant="outline" className="h-8 px-3" asChild>
-            <Link href={href(page + 1)}>{t.next}</Link>
-          </Button>
-        )}
-      </div>
-    </nav>
   );
 }
 
@@ -200,7 +159,11 @@ export default async function SuppliersPage({ searchParams }: PageProps) {
           ) : (
             <EmptySuppliers />
           )}
-          <SupplierPager {...directory} />
+          <ListPager
+            path="/suppliers"
+            {...directory}
+            filters={{ search: directory.search }}
+          />
         </div>
       </>
     );
@@ -376,7 +339,11 @@ export default async function SuppliersPage({ searchParams }: PageProps) {
         ) : (
           <EmptySuppliers />
         )}
-        <SupplierPager {...directory} />
+        <ListPager
+          path="/suppliers"
+          {...directory}
+          filters={{ search: directory.search, status: directory.status }}
+        />
       </div>
     </>
   );

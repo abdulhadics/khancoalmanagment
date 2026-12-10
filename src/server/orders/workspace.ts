@@ -145,7 +145,7 @@ export async function readDailyOrders(
 ) {
   requirePermission(actor, "orders.view");
   const businessDate = parseBusinessDate(dateKey);
-  const pageSize = 25;
+  const pageSize = 10;
   if (actor.roleCode === "OPERATOR" && dateKey !== todayBusinessDate()) {
     return { rows: [], count: 0, page: 1, pages: 1 };
   }

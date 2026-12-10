@@ -1,3 +1,4 @@
+import { readDailyOrders } from "../../src/server/orders/workspace";
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 
@@ -18,6 +19,7 @@ import {
 import {
   readSalesDetailsExport,
   readSalesDetailsPage,
+  parseSalesFilters,
   SalesFiltersError,
 } from "../../src/server/reporting/sales-details";
 import {
@@ -183,6 +185,13 @@ describe("sales period and signed facts", () => {
     expect(first.page).toBe(1);
     expect(first.pages).toBe(2);
     expect(second.rows.map((row) => row.weight)).toEqual(["11.000", "12.000"]);
+    const daily = await readDailyOrders(database, accountant, "2014-08-05", 1);
+    const last = await readDailyOrders(database, accountant, "2014-08-05", 99);
+    expect(daily.rows).toHaveLength(10);
+    expect(last).toMatchObject({ page: 2, pages: 2, count: 12 });
+    expect(
+      new Set([...daily.rows, ...last.rows].map((row) => row.id)).size,
+    ).toBe(12);
     expect(first.total).toBe(12);
     expect(first.totals).toEqual({
       trucks: 12,
@@ -198,6 +207,24 @@ describe("sales period and signed facts", () => {
     expect(exported.rows).toEqual([...first.rows, ...second.rows]);
     expect(exported.totals).toEqual(first.totals);
     expect(exported.total).toBe(12);
+    const chosen = [first.rows[1], first.rows[4], second.rows[0]];
+    const subset = await database.$transaction((tx) =>
+      readSalesDetailsExport(
+        tx,
+        accountant,
+        {
+          ...filters,
+          selected: chosen.map((row) => row.id).join(","),
+        },
+        25,
+      ),
+    );
+    expect(subset.rows).toEqual(chosen);
+    expect(subset.total).toBe(3);
+    expect(subset.totals).toMatchObject({ trucks: 3, weight: "18.000" });
+    expect(() => parseSalesFilters({ selected: "" })).toThrow(
+      SalesFiltersError,
+    );
     await expect(
       readSalesDetailsPage(database, accountant, { sort: "unsupported" }),
     ).rejects.toBeInstanceOf(SalesFiltersError);

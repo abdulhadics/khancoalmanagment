@@ -475,6 +475,33 @@ test("Owner adds dispatch parties in place and posts an exact-priced truck", asy
     path: registerPath,
     contentType: "application/pdf",
   });
+  await page.goto("/details/sales?q=BATCH-TEST-");
+  const pdfLink = page.getByRole("link", { name: "PDF / Print" });
+  const csvLink = page.getByRole("link", { name: "CSV", exact: true });
+  for (const index of [2, 5]) {
+    await page
+      .getByRole("row", { name: new RegExp("BATCH-TEST-" + index) })
+      .getByRole("checkbox")
+      .check();
+  }
+  await expect(pdfLink).toHaveAttribute("href", /selected=/);
+  const csv = await page.request.get((await csvLink.getAttribute("href"))!);
+  expect(csv.ok()).toBe(true);
+  const exported = await csv.text();
+  for (const index of [2, 5]) expect(exported).toContain("BATCH-TEST-" + index);
+  for (const index of [1, 3, 4, 6, 7])
+    expect(exported).not.toContain("BATCH-TEST-" + index);
+  const selectedPdf = await page.request.get(
+    (await pdfLink.getAttribute("href"))!,
+  );
+  expect(selectedPdf.ok()).toBe(true);
+  expect((await selectedPdf.body()).subarray(0, 4).toString()).toBe("%PDF");
+  for (const index of [2, 5])
+    await page
+      .getByRole("row", { name: new RegExp("BATCH-TEST-" + index) })
+      .getByRole("checkbox")
+      .uncheck();
+  await expect(pdfLink).not.toHaveAttribute("href", /selected=/);
 });
 
 test("Owner records a quick receipt and a supplier payment with voucher PDFs", async ({
@@ -693,5 +720,53 @@ test("Owner records a quick receipt and a supplier payment with voucher PDFs", a
     await expect(
       payment.getByRole("link", { name: "Open voucher PDF" }),
     ).toBeVisible();
+  }
+});
+
+test("customer and supplier directories retain filters on next, previous and direct page jumps", async ({
+  page,
+}) => {
+  const password = randomBytes(24).toString("base64url");
+  const username = "browser-directory-pager";
+  await createBrowserOwner(username, password, false);
+  const db = makePrisma(process.env.INTEGRATION_DATABASE_URL!);
+  try {
+    const user = await db.user.findUniqueOrThrow({ where: { username } });
+    const data = Array.from({ length: 17 }, (_, index) => ({
+      code: "PAGER-" + index,
+      name: "Directory pager " + index,
+      nameKey: "directory pager " + index,
+      createdById: user.id,
+      updatedById: user.id,
+    }));
+    await db.customer.createMany({ data });
+    await db.supplier.createMany({ data });
+  } finally {
+    await db.$disconnect();
+  }
+  await logIn(page, username, password);
+  await expect(
+    page.getByRole("heading", { name: "Dashboard", exact: true }),
+  ).toBeVisible();
+  for (const [path, key] of [
+    ["customers", "q"],
+    ["suppliers", "search"],
+  ]) {
+    await page.goto("/" + path + "?" + key + "=Directory+pager&status=active");
+    const pager = page.getByRole("navigation", { name: "Pagination" });
+    await expect(page.locator("tbody tr")).toHaveCount(8);
+    await expect(
+      pager.getByRole("button", { name: "Previous" }),
+    ).toBeDisabled();
+    await pager.getByRole("link", { name: "Next" }).click();
+    await expect(pager).toContainText("Page 2 of 3");
+    await pager.getByLabel("Go to page").fill("3");
+    await pager.getByRole("button", { name: "Go", exact: true }).click();
+    await expect(pager).toContainText("Page 3 of 3");
+    await expect(page.locator("tbody tr")).toHaveCount(1);
+    expect(new URL(page.url()).searchParams.get(key)).toBe("Directory pager");
+    expect(new URL(page.url()).searchParams.get("status")).toBe("active");
+    await pager.getByRole("link", { name: "Previous" }).click();
+    await expect(pager).toContainText("Page 2 of 3");
   }
 });

@@ -1,3 +1,4 @@
+import { ListPager } from "@/components/workspace/list-pager";
 import { Decimal } from "decimal.js";
 import { Plus, Search } from "lucide-react";
 import Link from "next/link";
@@ -261,13 +262,6 @@ function FinancialRows({ list }: { list: FinancialList }) {
   );
 }
 
-function pageHref(filters: CustomerFilters, page: number) {
-  const query = new URLSearchParams({ page: String(page) });
-  if (filters.q) query.set("q", filters.q);
-  if (filters.status !== "all") query.set("status", filters.status);
-  return `/customers?${query}`;
-}
-
 export default async function CustomersPage({
   searchParams,
 }: {
@@ -326,28 +320,12 @@ export default async function CustomersPage({
             ))}
           </ul>
         )}
-        {list.lastPage > 1 && (
-          <nav
-            className="flex flex-wrap items-center justify-end gap-3 text-sm"
-            aria-label={t.title}
-          >
-            <p className="text-muted-foreground">
-              {t.page(list.page, list.lastPage)}
-            </p>
-            {list.page > 1 && (
-              <Button asChild variant="outline">
-                <Link href={pageHref(filters, list.page - 1)}>
-                  {t.previous}
-                </Link>
-              </Button>
-            )}
-            {list.page < list.lastPage && (
-              <Button asChild variant="outline">
-                <Link href={pageHref(filters, list.page + 1)}>{t.next}</Link>
-              </Button>
-            )}
-          </nav>
-        )}
+        <ListPager
+          path="/customers"
+          page={list.page}
+          pages={list.lastPage}
+          filters={{ q: filters.q, status: filters.status }}
+        />
       </div>
     </>
   );

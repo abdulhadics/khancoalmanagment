@@ -375,7 +375,7 @@ type FullDirectoryEntry = DirectoryEntry & {
   creditLimit: string | null;
 };
 
-const pageSize = 20;
+const pageSize = 8;
 const emptyActivity = {
   trucks: 0,
   weight: "0",

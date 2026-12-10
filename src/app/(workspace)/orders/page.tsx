@@ -1,3 +1,4 @@
+import { ListPager } from "@/components/workspace/list-pager";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -85,8 +86,7 @@ export default async function OrderEntryPage({
             chosenSupplier?.mines.find(({ isDefault }) => isDefault)?.id ?? "",
         }
       : undefined;
-  const onlyDate = (pageNumber: number) =>
-    `/orders?date=${date}&page=${pageNumber}#daily-orders`;
+
   const unit = t.weightUnits[preferences.weightUnit];
   const price = (amount?: string) =>
     amount === undefined ? "—" : formatCurrency(amount, preferences);
@@ -278,26 +278,13 @@ export default async function OrderEntryPage({
         ) : (
           <p className="p-5 text-muted-foreground">{t.empty}</p>
         )}
-        {daily.pages > 1 && (
-          <nav
-            className="flex flex-wrap items-center justify-between gap-2 border-t border-border p-4 text-sm"
-            aria-label={t.dateHeading}
-          >
-            <span>{t.page(daily.page, daily.pages)}</span>
-            <div className="flex gap-2">
-              {daily.page > 1 && (
-                <Button size="sm" variant="outline" asChild>
-                  <Link href={onlyDate(daily.page - 1)}>{t.previous}</Link>
-                </Button>
-              )}
-              {daily.page < daily.pages && (
-                <Button size="sm" variant="outline" asChild>
-                  <Link href={onlyDate(daily.page + 1)}>{t.next}</Link>
-                </Button>
-              )}
-            </div>
-          </nav>
-        )}
+        <ListPager
+          path="/orders"
+          page={daily.page}
+          pages={daily.pages}
+          filters={{ date }}
+          anchor="#daily-orders"
+        />
       </section>
     </>
   );

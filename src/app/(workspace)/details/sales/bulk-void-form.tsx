@@ -58,37 +58,22 @@ export function SelectAllSalesOrders() {
 export function SalesBulkVoidForm({
   action,
   requestKey,
-  choices,
   children,
 }: {
   action: (state: SalesVoidState, data: FormData) => Promise<SalesVoidState>;
   requestKey: string;
-  choices: readonly string[];
   children: ReactNode;
 }) {
   const [state, submit, pending] = useActionState(action, {});
-  const [selected, setSelected] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
+  const { selected } = useContext(Selection)!;
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState("");
-
-  function update(value: string | null, checked: boolean) {
-    const next = new Set(value === null ? (checked ? choices : []) : selected);
-    if (value !== null) {
-      if (checked) next.add(value);
-      else next.delete(value);
-    }
-    setSelected(next);
-    if (!next.size) setConfirming(false);
-  }
-
   return (
     <form action={submit} aria-busy={pending}>
       <input type="hidden" name="key" value={requestKey} />
-      <Selection.Provider value={{ selected, total: choices.length, update }}>
-        {children}
-      </Selection.Provider>
+
+      {children}
+
       <div className="grid gap-3 border-t border-border p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground" aria-live="polite">
@@ -105,7 +90,7 @@ export function SalesBulkVoidForm({
             {t.bulkVoid}
           </Button>
         </div>
-        {confirming && (
+        {confirming && selected.size > 0 && (
           <div
             id="bulk-sales-confirmation"
             className="grid gap-3 rounded-md border border-destructive/25 bg-destructive/5 p-3"
@@ -149,5 +134,54 @@ export function SalesBulkVoidForm({
         )}
       </div>
     </form>
+  );
+}
+
+export function SalesSelection({
+  choices,
+  children,
+}: {
+  choices: readonly string[];
+  children: ReactNode;
+}) {
+  const [selected, setSelected] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+
+  function update(value: string | null, checked: boolean) {
+    const next = new Set(value === null ? (checked ? choices : []) : selected);
+    if (value !== null) {
+      if (checked) next.add(value);
+      else next.delete(value);
+    }
+    setSelected(next);
+  }
+
+  return (
+    <Selection.Provider value={{ selected, total: choices.length, update }}>
+      {children}
+    </Selection.Provider>
+  );
+}
+export function SalesExportLink({
+  href,
+  children,
+  print,
+  ...props
+}: React.ComponentProps<"a"> & { href: string; print?: boolean }) {
+  const selection = useContext(Selection);
+  const ids = Array.from(
+    selection?.selected ?? [],
+    (value) => value.split(":")[0],
+  );
+  return (
+    <a
+      {...props}
+      href={ids.length ? href + "&selected=" + ids.join(",") : href}
+      target={print ? "_blank" : undefined}
+      rel={print ? "noopener" : undefined}
+    >
+      {children}
+    </a>
   );
 }

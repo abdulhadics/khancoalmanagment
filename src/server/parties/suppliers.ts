@@ -36,7 +36,7 @@ export class SupplierError extends Error {
   }
 }
 
-export const suppliersPageSize = 20;
+export const suppliersPageSize = 8;
 
 const filterSchema = z.object({
   search: z.string().trim().max(100).catch("").default(""),

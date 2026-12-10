@@ -47,6 +47,12 @@ const optionalParty = z
   .transform((value) => value || undefined);
 
 const filterInput = z.object({
+  selected: z
+    .string()
+    .max(3699)
+    .transform((value) => value.split(","))
+    .pipe(z.array(z.uuid()).min(1).max(100))
+    .optional(),
   year: optionalText,
   month: optionalText,
   from: optionalText,
@@ -133,6 +139,10 @@ function matchesOrders(filters: SalesFilters) {
     Prisma.sql`o.status = 'POSTED'`,
     ...businessDateConditions(Prisma.sql`o.business_date`, filters.period),
   ];
+  if (filters.selected)
+    conditions.push(
+      Prisma.sql`o.id IN (${Prisma.join(filters.selected.map((id) => Prisma.sql`${id}::uuid`))})`,
+    );
   if (filters.customerId)
     conditions.push(Prisma.sql`o.customer_id = ${filters.customerId}::uuid`);
   if (filters.supplierId)
@@ -200,9 +210,10 @@ async function querySalesDetails(
     supplierId: filters.supplierId,
     // Current metadata (such as vehicle) is searchable after an audited edit.
     // The matched order IDs still constrain the immutable financial postings.
-    matchingOrders: filters.q
-      ? Prisma.sql`SELECT o.id FROM orders AS o ${partyJoins} WHERE ${matchesOrders(filters)}`
-      : undefined,
+    matchingOrders:
+      filters.q || filters.selected
+        ? Prisma.sql`SELECT o.id FROM orders AS o ${partyJoins} WHERE ${matchesOrders(filters)}`
+        : undefined,
   });
   return { rows, totals };
 }
