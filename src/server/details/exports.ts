@@ -299,7 +299,11 @@ export function renderPartyLedgerPdf(
       data.filters.period,
       data.matchedCount,
       data.filters.q,
-      [`${party.code} - ${party.name}`, copy.tabs[data.filters.tab]],
+      [
+        `${party.code} - ${party.name}`,
+        copy.tabs[data.filters.tab],
+        "Balance summary covers the full statement period",
+      ],
     ),
     columns,
     rows,

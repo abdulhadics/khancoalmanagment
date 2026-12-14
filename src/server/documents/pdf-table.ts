@@ -66,19 +66,19 @@ function measureRow(
         : entry.map(printableText).join("\n");
     const column = columns[index];
     const width = column.width - 2 * cellPad;
-    const singleLine =
-      !heading && !value.includes("\n") && (column.number || column.singleLine);
+    const lines = value.split("\n");
+    const fitWidth =
+      !heading && (column.number || (column.singleLine && lines.length === 1));
     doc.fontSize(bodySize);
-    const fontSize = singleLine
+    const fontSize = fitWidth
       ? Math.min(
           bodySize,
-          (bodySize * (width - 0.5)) / Math.max(1, doc.widthOfString(value)),
+          (bodySize * (width - 0.5)) /
+            Math.max(1, ...lines.map((line) => doc.widthOfString(line))),
         )
       : bodySize;
     doc.fontSize(fontSize);
-    const height = singleLine
-      ? bodySize + 2
-      : doc.heightOfString(value, { width, lineGap: 1 });
+    const height = doc.heightOfString(value, { width, lineGap: 1 });
     return { column, width, height, fontSize, value };
   });
 
