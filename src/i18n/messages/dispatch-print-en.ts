@@ -25,3 +25,11 @@ export const dispatchPrint = {
   units: { TON: "Ton", TONNE: "Tonne", MT: "MT" },
   missing: "-",
 } as const;
+
+export const partyDispatchSlips = {
+  customer: { title: "Customer Delivery Slip", filename: "customer-delivery" },
+  supplier: {
+    title: "Supplier Collection Slip",
+    filename: "supplier-collection",
+  },
+} as const;

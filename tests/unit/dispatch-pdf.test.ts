@@ -64,6 +64,18 @@ describe("dispatch documents", () => {
     );
   });
 
+  it.each(["Customer Delivery Slip", "Supplier Collection Slip"])(
+    "renders %s as a one-page PDF",
+    async (title) => {
+      const body = await renderDispatchSlip(
+        { ...document, row, bilty: "BILTY-2026-101", notes: "" },
+        title,
+      );
+      expect(pageCount(body)).toBe(1);
+      expect(Buffer.from(body).toString("latin1")).toContain(title);
+    },
+  );
+
   it("paginates the daily register with groups of long rows and a totals line", async () => {
     const rows = Array.from({ length: 60 }, (_, index) => ({
       ...row,

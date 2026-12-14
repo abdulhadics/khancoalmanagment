@@ -25,17 +25,20 @@ function statusLabel(row: DispatchSummaryRow) {
   return row.status === "POSTED" ? copy.posted : copy.pending;
 }
 
-export function renderDispatchSlip(data: SlipPrintData) {
+export function renderDispatchSlip(
+  data: SlipPrintData,
+  title: string = copy.slip,
+) {
   const { profile, row } = data;
   return renderPdf(
-    { ...data, layout: "portrait", title: `${copy.slip} - ${row.orderNo}` },
+    { ...data, layout: "portrait", title: `${title} - ${row.orderNo}` },
     (doc) => {
       const width = documentWidth(doc);
       doc
         .font("Inter Semibold")
         .fillColor(documentInk)
         .fontSize(24)
-        .text(copy.slip, documentInset, doc.y, { width });
+        .text(title, documentInset, doc.y, { width });
       doc
         .font("Inter")
         .fillColor(documentMutedInk)

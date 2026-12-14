@@ -1,3 +1,4 @@
+import { partyDispatchSlips } from "@/i18n/messages/dispatch-print-en";
 import { ListPager } from "@/components/workspace/list-pager";
 import {
   SalesSelection,
@@ -380,9 +381,9 @@ function LedgerTable({
                   {showDispatchSlip && row.canPrintOrder && row.orderId && (
                     <a
                       className="font-semibold text-primary hover:underline"
-                      href={`/orders/${row.orderId}/slip`}
+                      href={`/orders/${row.orderId}/slip?party=${kind}`}
                     >
-                      {t.slip}
+                      {partyDispatchSlips[kind].title}
                     </a>
                   )}
                   {row.paymentId && (
