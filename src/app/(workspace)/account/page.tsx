@@ -1,3 +1,4 @@
+import { ListPager } from "@/components/workspace/list-pager";
 import { randomUUID } from "node:crypto";
 import {
   ArrowDownToLine,
@@ -123,34 +124,20 @@ function Pager({
   hash: string;
   label: string;
 }) {
-  if (last <= 1) return null;
   return (
-    <nav
-      aria-label={label}
-      className="flex flex-wrap items-center justify-between gap-2 border-t border-border p-4 text-sm"
-    >
-      <span>{t.page(current, last)}</span>
-      <div className="flex gap-2">
-        {current > 1 && (
-          <Button asChild variant="outline" size="sm">
-            <Link
-              href={accountUrl(query, { [field]: String(current - 1) }, hash)}
-            >
-              {t.previous}
-            </Link>
-          </Button>
-        )}
-        {current < last && (
-          <Button asChild variant="outline" size="sm">
-            <Link
-              href={accountUrl(query, { [field]: String(current + 1) }, hash)}
-            >
-              {t.next}
-            </Link>
-          </Button>
-        )}
-      </div>
-    </nav>
+    <ListPager
+      path="/account"
+      page={current}
+      pages={last}
+      field={field}
+      label={label}
+      anchor={`#${hash}`}
+      filters={Object.fromEntries(
+        Object.entries(query).filter(
+          (entry): entry is [string, string] => typeof entry[1] === "string",
+        ),
+      )}
+    />
   );
 }
 

@@ -160,6 +160,7 @@ async function querySalesReport(
   filters: SalesReportFilters,
   size: number,
   requestedPage: number,
+  selected?: string[],
 ) {
   const column = groupColumns[filters.groupBy];
   const presentation = groupPresentation[filters.groupBy];
@@ -176,6 +177,7 @@ async function querySalesReport(
       SELECT ${column} AS key, SUM(trucks) AS trucks, SUM(weight) AS weight,
         SUM(sales) AS sales, SUM(purchases) AS purchases
       FROM (${facts}) AS facts
+      ${selected ? Prisma.sql`WHERE ${column}::text IN (${Prisma.join(selected)})` : Prisma.empty}
       GROUP BY ${column}
       HAVING SUM(trucks) <> 0 OR SUM(weight) <> 0 OR SUM(sales) <> 0 OR SUM(purchases) <> 0
     ), totals AS (
@@ -231,9 +233,10 @@ export async function readSalesReportExport(
   actor: LivePrincipal,
   raw: unknown,
   limit: number,
+  selected?: string[],
 ) {
   requirePermission(actor, "reports.export");
   if (!Number.isSafeInteger(limit) || limit < 1)
     throw new RangeError("Invalid report export limit.");
-  return querySalesReport(tx, parseSalesReportFilters(raw), limit, 1);
+  return querySalesReport(tx, parseSalesReportFilters(raw), limit, 1, selected);
 }

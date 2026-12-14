@@ -177,9 +177,16 @@ export function SalesExportLink({
   return (
     <a
       {...props}
-      href={ids.length ? href + "&selected=" + ids.join(",") : href}
-      target={print ? "_blank" : undefined}
-      rel={print ? "noopener" : undefined}
+      href={
+        ids.length
+          ? href +
+            (href.includes("?") ? "&" : "?") +
+            "selected=" +
+            encodeURIComponent(ids.join(","))
+          : href
+      }
+      target={print ? "_blank" : props.target}
+      rel={print ? "noopener" : props.rel}
     >
       {children}
     </a>

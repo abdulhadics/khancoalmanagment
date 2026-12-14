@@ -283,12 +283,27 @@ async function loadReportExport(
   limit: number,
   now: Date,
 ): Promise<FilteredExportDocument> {
+  const rawSelection = filters.get("selected");
+  const selected = rawSelection?.split(",");
+  if (
+    selected &&
+    (selected.length > 100 ||
+      selected.some(
+        (key) =>
+          !/^(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9]{1,19}|[0-9]{4}-[0-9]{2}-[0-9]{2})$/i.test(
+            key,
+          ),
+      ))
+  ) {
+    throw new FilteredExportError(copy.invalid, 400);
+  }
   if (section === "sales") {
     const data = await readSalesReportExport(
       tx,
       actor,
       Object.fromEntries(filters),
       limit,
+      selected,
     );
     return {
       count: data.total,
@@ -305,6 +320,7 @@ async function loadReportExport(
       party,
       parsePartySummaryFilters(filters, now),
       limit,
+      selected,
     );
     return {
       count: data.matchedCount,
@@ -319,6 +335,7 @@ async function loadReportExport(
     section,
     parseSinglePartyReportFilters(filters, now),
     limit,
+    selected,
   );
   if (!data) throw new FilteredExportError(copy.missingParty, 404);
   const title =

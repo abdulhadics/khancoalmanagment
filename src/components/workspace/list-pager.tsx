@@ -7,19 +7,23 @@ export function ListPager({
   pages,
   filters = {},
   anchor = "",
+  field = "page",
+  label = "Pagination",
 }: {
   path: string;
   page: number;
   pages: number;
   filters?: Record<string, string | undefined>;
   anchor?: string;
+  field?: string;
+  label?: string;
 }) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters))
-    if (value) params.set(key, value);
+    if (value && key !== field) params.set(key, value);
   function href(target: number) {
     const query = new URLSearchParams(params);
-    query.set("page", String(target));
+    query.set(field, String(target));
     return path + "?" + query + anchor;
   }
   function pageLink(label: string, target: number) {
@@ -38,7 +42,7 @@ export function ListPager({
   }
   return (
     <nav
-      aria-label="Pagination"
+      aria-label={label}
       className="flex flex-wrap items-center justify-center gap-3 border-t border-border p-3 text-sm"
     >
       {pageLink("Previous", page - 1)}
@@ -54,7 +58,7 @@ export function ListPager({
           Go to page{" "}
           <input
             aria-label="Go to page"
-            name="page"
+            name={field}
             type="number"
             min={1}
             max={pages}

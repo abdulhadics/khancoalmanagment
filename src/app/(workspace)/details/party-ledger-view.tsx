@@ -1,3 +1,10 @@
+import { ListPager } from "@/components/workspace/list-pager";
+import {
+  SalesSelection,
+  SalesExportLink,
+  SelectSalesOrder,
+  SelectAllSalesOrders,
+} from "./sales/bulk-void-form";
 import { FileDown, Printer, Search } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -258,13 +265,17 @@ function LedgerSummary({
 }
 
 function LedgerTable({
+  selectable,
   ledger,
   kind,
   showActions,
+  showDispatchSlip,
 }: {
+  selectable: boolean;
   ledger: Ledger;
   kind: LedgerParty;
   showActions: boolean;
+  showDispatchSlip: boolean;
 }) {
   const { rows, preferences } = ledger;
   const labels = t.parties[kind];
@@ -295,6 +306,11 @@ function LedgerTable({
         <caption className="sr-only">{labels.title}</caption>
         <thead className="border-b border-border bg-muted/55 text-muted-foreground">
           <tr>
+            {selectable && (
+              <th scope="col" className="px-3">
+                <SelectAllSalesOrders />
+              </th>
+            )}
             {headers.map((label, index) => (
               <th
                 key={label}
@@ -309,6 +325,14 @@ function LedgerTable({
         <tbody className="divide-y divide-border">
           {rows.map((row) => (
             <tr key={row.id} className="align-top hover:bg-muted/30">
+              {selectable && (
+                <td className="px-3">
+                  <SelectSalesOrder
+                    value={row.id}
+                    label={`Select ${row.refNo ?? row.businessDate}`}
+                  />
+                </td>
+              )}
               <td className="px-3 py-3 whitespace-nowrap tabular-nums">
                 <time dateTime={row.businessDate}>
                   {formatDocumentDate(
@@ -353,7 +377,7 @@ function LedgerTable({
               </td>
               {showActions && (
                 <td className="px-3 py-3 text-end">
-                  {row.canPrintOrder && row.orderId && (
+                  {showDispatchSlip && row.canPrintOrder && row.orderId && (
                     <a
                       className="font-semibold text-primary hover:underline"
                       href={`/orders/${row.orderId}/slip`}
@@ -427,22 +451,29 @@ export async function PartyLedgerView({
   const tabs = Object.entries(t.tabs) as [LedgerTab, string][];
 
   return (
-    <>
+    <SalesSelection
+      key={JSON.stringify([path, filters, ledger?.page])}
+      choices={ledger?.rows.map((row) => row.id) ?? []}
+    >
       <header className="page-heading flex flex-wrap items-end justify-between gap-3">
         <h1>{report ? partyReports[kind].single : labels.title}</h1>
         {ledger && exportsAllowed && (
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline">
-              <a href={ledgerUrl(`${path}/export`, filters, { format: "pdf" })}>
+              <SalesExportLink
+                href={ledgerUrl(`${path}/export`, filters, { format: "pdf" })}
+              >
                 <Printer size={16} aria-hidden="true" />
                 {t.pdf}
-              </a>
+              </SalesExportLink>
             </Button>
             <Button asChild variant="outline">
-              <a href={ledgerUrl(`${path}/export`, filters, { format: "csv" })}>
+              <SalesExportLink
+                href={ledgerUrl(`${path}/export`, filters, { format: "csv" })}
+              >
                 <FileDown size={16} aria-hidden="true" />
                 {t.csv}
-              </a>
+              </SalesExportLink>
             </Button>
           </div>
         )}
@@ -486,44 +517,29 @@ export async function PartyLedgerView({
             </nav>
             {ledger.rows.length > 0 ? (
               <LedgerTable
+                selectable={report && exportsAllowed}
                 ledger={ledger}
                 kind={kind}
                 showActions={can(actor.roleCode, "details.view")}
+                showDispatchSlip={!report}
               />
             ) : (
               <p className="rounded-[var(--radius)] border border-border bg-card p-5 text-muted-foreground">
                 {t.noEntries}
               </p>
             )}
-            <nav
-              aria-label={t.pagination}
-              className="flex flex-wrap items-center justify-end gap-3 text-sm"
-            >
-              <p className="text-muted-foreground">
-                {t.page(ledger.page, ledger.lastPage, ledger.matchedCount)}
-              </p>
-              {ledger.page > 1 && (
-                <Button variant="outline" asChild>
-                  <Link
-                    href={ledgerUrl(path, filters, { page: ledger.page - 1 })}
-                  >
-                    {t.previous}
-                  </Link>
-                </Button>
+            <ListPager
+              path={path}
+              page={ledger.page}
+              pages={ledger.lastPage}
+              filters={Object.fromEntries(
+                new URL(ledgerUrl(path, filters), "http://localhost")
+                  .searchParams,
               )}
-              {ledger.page < ledger.lastPage && (
-                <Button variant="outline" asChild>
-                  <Link
-                    href={ledgerUrl(path, filters, { page: ledger.page + 1 })}
-                  >
-                    {t.next}
-                  </Link>
-                </Button>
-              )}
-            </nav>
+            />
           </>
         )}
       </div>
-    </>
+    </SalesSelection>
   );
 }

@@ -1,3 +1,4 @@
+import { ListPager } from "@/components/workspace/list-pager";
 import { randomUUID } from "node:crypto";
 import {
   ArrowDown,
@@ -524,40 +525,12 @@ export default async function SalesDetailsPage({
           )}
         </div>
         {data.total > 0 && (
-          <nav
-            aria-label={t.title}
-            className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-sm"
-          >
-            <p className="text-muted-foreground">
-              {t.page(data.page, data.pages, data.total)}
-            </p>
-            <div className="flex gap-2">
-              {data.page > 1 && (
-                <Button asChild variant="outline" size="sm">
-                  <Link
-                    prefetch={false}
-                    href={detailsHref(data.filters, {
-                      page: String(data.page - 1),
-                    })}
-                  >
-                    {t.previous}
-                  </Link>
-                </Button>
-              )}
-              {data.page < data.pages && (
-                <Button asChild variant="outline" size="sm">
-                  <Link
-                    prefetch={false}
-                    href={detailsHref(data.filters, {
-                      page: String(data.page + 1),
-                    })}
-                  >
-                    {t.next}
-                  </Link>
-                </Button>
-              )}
-            </div>
-          </nav>
+          <ListPager
+            path="/details/sales"
+            page={data.page}
+            pages={data.pages}
+            filters={Object.fromEntries(exportQuery)}
+          />
         )}
       </div>
     </SalesSelection>

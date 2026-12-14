@@ -1,3 +1,10 @@
+import {
+  SalesSelection,
+  SalesExportLink,
+  SelectSalesOrder,
+  SelectAllSalesOrders,
+} from "@/app/(workspace)/details/sales/bulk-void-form";
+import { ListPager } from "@/components/workspace/list-pager";
 import { FileDown, Printer, Search } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -229,11 +236,13 @@ function ReportRowActions({
 }
 
 function SummaryTable({
+  selectable,
   kind,
   report,
   ledger,
   pay,
 }: {
+  selectable: boolean;
   kind: LedgerParty;
   report: Report;
   ledger: boolean;
@@ -262,6 +271,11 @@ function SummaryTable({
         <caption className="sr-only">{labels.title}</caption>
         <thead className="border-b border-border bg-muted/55 text-muted-foreground">
           <tr>
+            {selectable && (
+              <th scope="col" className="px-3">
+                <SelectAllSalesOrders />
+              </th>
+            )}
             {headers.map((header, index) => (
               <th
                 key={header}
@@ -276,6 +290,14 @@ function SummaryTable({
         <tbody className="divide-y divide-border">
           {report.rows.map((row) => (
             <tr key={row.id} className="align-top hover:bg-muted/30">
+              {selectable && (
+                <td className="px-3">
+                  <SelectSalesOrder
+                    value={row.id}
+                    label={`Select ${row.name}`}
+                  />
+                </td>
+              )}
               <th scope="row" className="min-w-45 px-3 py-3 text-start">
                 <p className="[overflow-wrap:anywhere] font-semibold">
                   {row.name}
@@ -300,6 +322,7 @@ function SummaryTable({
         </tbody>
         <tfoot className="border-t border-border bg-muted/55 font-semibold">
           <tr>
+            {selectable && <td />}
             <th scope="row" className="px-3 py-3 text-start">
               {t.total}
             </th>
@@ -351,22 +374,33 @@ export async function PartySummaryView({
   const exportsAllowed = can(actor.roleCode, "reports.export");
 
   return (
-    <>
+    <SalesSelection
+      key={JSON.stringify([
+        report?.filters,
+        report?.page,
+        report?.rows.map((row) => row.id),
+      ])}
+      choices={report?.rows.map((row) => row.id) ?? []}
+    >
       <header className="page-heading flex flex-wrap items-end justify-between gap-3">
         <h1>{labels.title}</h1>
         {report && exportsAllowed && (
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline">
-              <a href={reportUrl(`${path}/export`, filters, { format: "pdf" })}>
+              <SalesExportLink
+                href={reportUrl(`${path}/export`, filters, { format: "pdf" })}
+              >
                 <Printer size={16} aria-hidden="true" />
                 {common.pdf}
-              </a>
+              </SalesExportLink>
             </Button>
             <Button asChild variant="outline">
-              <a href={reportUrl(`${path}/export`, filters, { format: "csv" })}>
+              <SalesExportLink
+                href={reportUrl(`${path}/export`, filters, { format: "csv" })}
+              >
                 <FileDown size={16} aria-hidden="true" />
                 {common.csv}
-              </a>
+              </SalesExportLink>
             </Button>
           </div>
         )}
@@ -378,6 +412,7 @@ export async function PartySummaryView({
             <PartySummaryCards kind={kind} report={report} />
             {report.rows.length > 0 ? (
               <SummaryTable
+                selectable={can(actor.roleCode, "reports.export")}
                 kind={kind}
                 report={report}
                 ledger={can(actor.roleCode, "details.view")}
@@ -388,32 +423,15 @@ export async function PartySummaryView({
                 {t.noResults}
               </p>
             )}
-            <nav
-              aria-label={common.pagination}
-              className="flex flex-wrap items-center justify-end gap-3 text-sm"
-            >
-              <p className="text-muted-foreground">
-                {t.page(report.page, report.lastPage, report.matchedCount)}
-              </p>
-              {report.page > 1 && (
-                <Button variant="outline" asChild>
-                  <Link
-                    href={reportUrl(path, filters, { page: report.page - 1 })}
-                  >
-                    {common.previous}
-                  </Link>
-                </Button>
+            <ListPager
+              path={path}
+              page={report.page}
+              pages={report.lastPage}
+              filters={Object.fromEntries(
+                new URL(reportUrl(path, filters), "http://localhost")
+                  .searchParams,
               )}
-              {report.page < report.lastPage && (
-                <Button variant="outline" asChild>
-                  <Link
-                    href={reportUrl(path, filters, { page: report.page + 1 })}
-                  >
-                    {common.next}
-                  </Link>
-                </Button>
-              )}
-            </nav>
+            />
           </>
         ) : (
           <p
@@ -424,6 +442,6 @@ export async function PartySummaryView({
           </p>
         )}
       </div>
-    </>
+    </SalesSelection>
   );
 }

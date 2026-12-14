@@ -1,3 +1,10 @@
+import {
+  SalesSelection,
+  SalesExportLink,
+  SelectSalesOrder,
+  SelectAllSalesOrders,
+} from "@/app/(workspace)/details/sales/bulk-void-form";
+import { ListPager } from "@/components/workspace/list-pager";
 import { FileDown, Printer, TableProperties } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -181,9 +188,11 @@ function SalesTotalsList({
 }
 
 function SalesReportTable({
+  selectable,
   report,
   prefs,
 }: {
+  selectable: boolean;
   report: Report;
   prefs: Preferences;
 }) {
@@ -224,6 +233,11 @@ function SalesReportTable({
         <caption className="sr-only">{t.title}</caption>
         <thead className="border-b border-border bg-muted/65 text-muted-foreground">
           <tr>
+            {selectable && (
+              <th scope="col" className="px-3">
+                <SelectAllSalesOrders />
+              </th>
+            )}
             <th scope="col" className={`${cell} text-start font-semibold`}>
               {t.groupColumn[group]}
             </th>
@@ -263,6 +277,14 @@ function SalesReportTable({
         <tbody className="divide-y divide-border">
           {report.rows.map((row) => (
             <tr key={row.key} className="hover:bg-muted/30">
+              {selectable && (
+                <td className="px-3">
+                  <SelectSalesOrder
+                    value={row.key}
+                    label={`Select row ${row.key}`}
+                  />
+                </td>
+              )}
               <th
                 scope="row"
                 className={`${cell} text-start font-semibold [overflow-wrap:anywhere]`}
@@ -308,6 +330,7 @@ function SalesReportTable({
         </tbody>
         <tfoot className="border-t border-border bg-muted/65 font-semibold">
           <tr>
+            {selectable && <td />}
             <th
               scope="row"
               colSpan={byEntry ? 6 : 1}
@@ -352,13 +375,15 @@ export default async function SalesReportPage({
   ]);
   const filters = report?.filters ?? parseSalesReportFilters();
   const parameters = salesReportParameters(filters);
-  function pageHref(page: number) {
-    const query = new URLSearchParams(parameters);
-    query.set("page", String(page));
-    return `/reports/sales?${query}`;
-  }
   return (
-    <>
+    <SalesSelection
+      key={JSON.stringify([
+        report?.filters,
+        report?.page,
+        report?.rows.map((row) => row.key),
+      ])}
+      choices={report?.rows.map((row) => row.key) ?? []}
+    >
       <header className="page-heading flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1>{t.title}</h1>
@@ -369,20 +394,22 @@ export default async function SalesReportPage({
           can(actor.roleCode, "reports.export") && (
             <div className="flex gap-2">
               <Button asChild variant="outline" size="sm">
-                <a href={`/reports/sales/export?format=csv&${parameters}`}>
+                <SalesExportLink
+                  href={`/reports/sales/export?format=csv&${parameters}`}
+                >
                   <FileDown size={16} aria-hidden />
                   {common.exportCsv}
-                </a>
+                </SalesExportLink>
               </Button>
               <Button asChild variant="outline" size="sm">
-                <a
+                <SalesExportLink
                   href={`/reports/sales/export?format=pdf&${parameters}`}
                   target="_blank"
                   rel="noopener"
                 >
                   <Printer size={16} aria-hidden />
                   {common.exportPdf}
-                </a>
+                </SalesExportLink>
               </Button>
             </div>
           )}
@@ -404,7 +431,11 @@ export default async function SalesReportPage({
         {report && (
           <div className="border-t border-border">
             {report.rows.length ? (
-              <SalesReportTable report={report} prefs={prefs} />
+              <SalesReportTable
+                selectable={can(actor.roleCode, "reports.export")}
+                report={report}
+                prefs={prefs}
+              />
             ) : (
               <section className="grid justify-items-center gap-2 px-4 py-12 text-center">
                 <TableProperties
@@ -417,34 +448,16 @@ export default async function SalesReportPage({
               </section>
             )}
             {report.total > 0 && (
-              <nav
-                aria-label={t.title}
-                className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-sm"
-              >
-                <p className="text-muted-foreground">
-                  {t.page(report.page, report.pages, report.total)}
-                </p>
-                <div className="flex gap-2">
-                  {report.page > 1 && (
-                    <Button asChild variant="outline" size="sm">
-                      <Link href={pageHref(report.page - 1)} prefetch={false}>
-                        {common.previous}
-                      </Link>
-                    </Button>
-                  )}
-                  {report.page < report.pages && (
-                    <Button asChild variant="outline" size="sm">
-                      <Link href={pageHref(report.page + 1)} prefetch={false}>
-                        {common.next}
-                      </Link>
-                    </Button>
-                  )}
-                </div>
-              </nav>
+              <ListPager
+                path="/reports/sales"
+                page={report.page}
+                pages={report.pages}
+                filters={Object.fromEntries(parameters)}
+              />
             )}
           </div>
         )}
       </div>
-    </>
+    </SalesSelection>
   );
 }

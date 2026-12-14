@@ -91,6 +91,7 @@ export async function readPartySummaryReport(
   kind: LedgerParty,
   filters: PartySummaryFilters,
   exportLimit?: number,
+  selected?: string[],
 ) {
   const table =
     kind === "customer" ? Prisma.sql`customers` : Prisma.sql`suppliers`;
@@ -99,7 +100,10 @@ export async function readPartySummaryReport(
     FROM ${table} AS party
     WHERE (${search} = '' OR strpos(party.name_key, ${search}) > 0 OR strpos(lower(party.code), ${search}) > 0)
   `;
-  const selection = Prisma.sql`SELECT party.id, party.code, party.name, party.name_key, party.is_active ${lookup}`;
+  const selectedFilter = selected
+    ? Prisma.sql`AND party.id::text IN (${Prisma.join(selected)})`
+    : Prisma.empty;
+  const selection = Prisma.sql`SELECT party.id, party.code, party.name, party.name_key, party.is_active ${lookup} ${selectedFilter}`;
   const scope = partyReportScope(kind, selection, filters.period);
   const [[total], preferences] = await Promise.all([
     tx.$queryRaw<

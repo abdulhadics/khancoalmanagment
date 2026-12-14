@@ -344,6 +344,46 @@ describe("detail exports on PostgreSQL", () => {
         Buffer.from(await singleSupplier.arrayBuffer()).toString("latin1"),
       ).toContain("Single Supplier Report");
 
+      const paymentLine = await db.ledgerEntry.findFirstOrThrow({
+        where: { paymentId: receipt.paymentId, customerId: customer.id },
+      });
+      const selectedStatement = await exportReport(
+        db,
+        accountant,
+        "customer",
+        new URLSearchParams({
+          ...reportDates,
+          format: "csv",
+          partyId: customer.id,
+          selected: String(paymentLine.id),
+        }),
+        context,
+        now,
+      );
+      expect(selectedStatement.status).toBe(200);
+      const selectedCsv = await selectedStatement.text();
+      expect(selectedCsv).toContain(voucher.voucherNo);
+      expect(selectedCsv).not.toContain(currentRow.orderNo);
+
+      const selectedSales = await exportReport(
+        db,
+        accountant,
+        "sales",
+        new URLSearchParams({
+          from: "2043-05-01",
+          to: date,
+          format: "csv",
+          groupBy: "entry",
+          selected: currentRow.id,
+        }),
+        context,
+        now,
+      );
+      expect(selectedSales.status).toBe(200);
+      const selectedOrders = await selectedSales.text();
+      expect(selectedOrders).toContain(currentRow.orderNo);
+      expect(selectedOrders).not.toContain(priorRow.orderNo);
+
       const reportDenied = await exportReport(
         db,
         viewer,
@@ -383,6 +423,8 @@ describe("detail exports on PostgreSQL", () => {
         },
         { targetType: "customer_report", after: { format: "csv", records: 2 } },
         { targetType: "supplier_report", after: { format: "pdf", records: 1 } },
+        { targetType: "customer_report", after: { format: "csv", records: 1 } },
+        { targetType: "sales_report", after: { format: "csv", records: 1 } },
       ]);
     } finally {
       await db.$disconnect();

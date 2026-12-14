@@ -502,6 +502,20 @@ test("Owner adds dispatch parties in place and posts an exact-priced truck", asy
       .getByRole("checkbox")
       .uncheck();
   await expect(pdfLink).not.toHaveAttribute("href", /selected=/);
+  await page.goto(
+    `/reports/sales?groupBy=entry&customerId=${dispatchCustomer}`,
+  );
+  const reportRow = page.getByRole("row", { name: /BATCH-TEST-2/ });
+  await reportRow.getByRole("checkbox").check();
+  const reportCsv = page.getByRole("link", { name: "CSV", exact: true });
+  await expect(reportCsv).toHaveAttribute("href", /selected=/);
+  const selectedReport = await page.request.get(
+    (await reportCsv.getAttribute("href"))!,
+  );
+  expect(selectedReport.ok()).toBe(true);
+  const reportText = await selectedReport.text();
+  expect(reportText).toContain("BATCH-TEST-2");
+  expect(reportText).not.toContain("BATCH-TEST-5");
 });
 
 test("Owner records a quick receipt and a supplier payment with voucher PDFs", async ({

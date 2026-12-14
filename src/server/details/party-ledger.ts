@@ -181,6 +181,7 @@ async function readLedgerLines(
   filters: PartyLedgerFilters,
   openingBalance: string,
   exportLimit?: number,
+  selected?: string[],
 ) {
   const { period, q } = filters;
   const customer = kind === "customer";
@@ -219,6 +220,7 @@ async function readLedgerLines(
     LEFT JOIN mines AS mine ON mine.id = revision.mine_id
     LEFT JOIN payments AS voucher ON voucher.id = line.payment_id
     WHERE TRUE ${tab}
+      ${selected ? Prisma.sql`AND line.id::text IN (${Prisma.join(selected)})` : Prisma.empty}
       AND (${search} = '' OR strpos(lower(concat_ws(' ', dispatch.order_no, revision.vehicle_no, revision.bilty_no,
         mine.code, voucher.voucher_no, voucher.bank_name, voucher.reference_no, ${party.name}::text)), ${search}) > 0)
   `;
@@ -257,6 +259,7 @@ export async function readPartyLedger(
   kind: LedgerParty,
   filters: PartyLedgerFilters,
   exportLimit?: number,
+  selected?: string[],
 ) {
   if (!filters.partyId) return null;
   const [party] = await tx.$queryRaw<LedgerPartyIdentity[]>(Prisma.sql`
@@ -274,6 +277,7 @@ export async function readPartyLedger(
     filters,
     summary.openingBalance,
     exportLimit,
+    selected,
   );
   return { party, summary, filters, preferences, ...lines };
 }
