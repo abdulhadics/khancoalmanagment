@@ -59,8 +59,10 @@ export const orders = {
   dailyCount: (count: number) =>
     `${count} saved ${count === 1 ? "order" : "orders"} for this date`,
   filter: "Show orders",
-  print: "Print day report",
-  slip: "Slip PDF",
+  print: "Preview day report",
+  dayReport: "Daily dispatch register",
+  slip: "Preview slip",
+  slipTitle: "Dispatch slip",
   empty: "No dispatches for this date.",
   orderNo: "Order number",
   status: "Status",
@@ -68,7 +70,7 @@ export const orders = {
   statuses: {
     PENDING_PRICING: "Pending pricing",
     POSTED: "Posted",
-    VOIDED: "Voided",
+    VOIDED: "Deleted",
   },
   previous: "Previous",
   next: "Next",
@@ -79,8 +81,10 @@ export const orders = {
   saveChanges: "Save changes",
   postOrder: "Post order",
   postedReason: "Correction reason",
-  void: "Void order",
-  voidReason: "Reason for voiding",
+  void: "Delete order",
+  voidReason: "Reason for deleting",
+  voidHelp:
+    "The order is removed from every list, total, and balance. This cannot be undone. The audit log keeps a record of who deleted it and why.",
   back: "Back to Order Entry",
   updated: "Dispatch saved.",
   pendingNote:

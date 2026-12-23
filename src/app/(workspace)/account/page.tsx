@@ -12,6 +12,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { PreviewLink } from "@/components/workspace/preview-link";
 import { parseBusinessDate } from "@/domain/business-date";
 import { formatDocumentDate } from "@/domain/document-format";
 import { formatCurrency, formatDecimal } from "@/domain/number-display";
@@ -624,14 +625,13 @@ export default async function AccountPage({
                 </td>
                 <td className={cell}>
                   <div className="grid gap-2">
-                    <a
+                    <PreviewLink
                       className="whitespace-nowrap font-medium text-primary"
                       href={`/account/vouchers/${row.id}`}
-                      target="_blank"
-                      rel="noreferrer"
+                      title={`${t.voucherTitle} ${row.voucherNo}`}
                     >
                       {t.openVoucher}
-                    </a>
+                    </PreviewLink>
                     {row.method === "CHEQUE" &&
                       (row.status === "RECEIVED" ||
                         row.status === "DEPOSITED") && (

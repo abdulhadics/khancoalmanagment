@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { PreviewLink } from "@/components/workspace/preview-link";
 import { parseBusinessDate, todayBusinessDate } from "@/domain/business-date";
 import { can, canAccessOrder } from "@/domain/permissions";
 import { formatCurrency, formatDecimal } from "@/domain/number-display";
@@ -170,13 +171,12 @@ export default async function OrderEntryPage({
             )}
           </div>
           <Button size="sm" variant="outline" asChild>
-            <a
+            <PreviewLink
               href={`/orders/print?date=${date}`}
-              target="_blank"
-              rel="noreferrer"
+              title={t.dayReport}
             >
               {t.print}
-            </a>
+            </PreviewLink>
           </Button>
         </div>
         {daily.rows.length ? (
@@ -248,13 +248,12 @@ export default async function OrderEntryPage({
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-3 whitespace-nowrap font-medium text-primary">
                         {canAccessOrder(actor, "orders.print", row, today) && (
-                          <a
+                          <PreviewLink
                             href={`/orders/${row.id}/slip`}
-                            target="_blank"
-                            rel="noreferrer"
+                            title={`${t.slipTitle} ${row.orderNo}`}
                           >
                             {t.slip}
-                          </a>
+                          </PreviewLink>
                         )}
                         <Link href={`/orders/${row.id}/edit`}>{t.edit}</Link>
                         <Link href={`/orders?date=${date}&duplicate=${row.id}`}>

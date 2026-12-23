@@ -33,6 +33,8 @@ export const primaryMenu: MenuItem[] = [
     icon: Files,
     children: [
       { href: "/details/sales", label: nav.salesDetails },
+      { href: "/details/sell", label: nav.supplyDetails },
+      { href: "/details/buy", label: nav.purchaseDetails },
       { href: "/details/customers", label: nav.customerDetails },
       { href: "/details/suppliers", label: nav.supplierDetails },
     ],

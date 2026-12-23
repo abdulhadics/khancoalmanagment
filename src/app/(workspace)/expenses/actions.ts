@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { PermissionDenied } from "@/domain/permissions";
 import {
   createExpense,
+  updateExpense,
   voidExpense,
   ExpenseCommandError,
   type ExpenseErrorCode,
@@ -39,7 +40,12 @@ export async function saveExpenseAction(
     const db = getDatabase();
     const context = await getRequestContext();
 
-    await createExpense(db, actor, context, {
+    const expenseId = text(form, "expenseId");
+    const save = (input: Record<string, string>) =>
+      expenseId
+        ? updateExpense(db, actor, context, { ...input, expenseId })
+        : createExpense(db, actor, context, input);
+    await save({
       key: text(form, "key") || randomUUID(),
       businessDate: text(form, "businessDate"),
       category: text(form, "category"),

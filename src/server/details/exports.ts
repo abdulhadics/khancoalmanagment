@@ -34,7 +34,8 @@ import {
   type PartyLedgerRow,
 } from "./party-ledger";
 
-type DetailKind = "sales" | LedgerParty;
+type TradeSide = "sell" | "buy";
+type DetailKind = "sales" | TradeSide | LedgerParty;
 type SalesData = Awaited<ReturnType<typeof readSalesDetailsExport>>;
 type LedgerData = NonNullable<Awaited<ReturnType<typeof readPartyLedger>>>;
 
@@ -151,6 +152,136 @@ export function renderSalesDetailsPdf(
     columns,
     rows,
     totalRows: [totalRow],
+    emptyMessage: copy.empty,
+  });
+}
+
+// Purchase and supply documents each show one side of a dispatch, so neither
+// one carries the other side's party, rate, amount, or profit.
+function tradeSide(side: TradeSide) {
+  return side === "buy"
+    ? ({
+        party: "supplier",
+        rate: "purchaseRate",
+        amount: "buyAmount",
+        total: "purchases",
+        title: messages.nav.purchaseDetails,
+        filename: "purchase-details",
+      } as const)
+    : ({
+        party: "customer",
+        rate: "sellRate",
+        amount: "sellAmount",
+        total: "sales",
+        title: messages.nav.supplyDetails,
+        filename: "supply-details",
+      } as const);
+}
+
+export function renderTradeCsv(side: TradeSide, data: SalesData) {
+  const { party, rate, amount, total } = tradeSide(side);
+  const buying = side === "buy";
+  const rows = data.rows.map((row) => [
+    row.orderNo,
+    row.businessDate,
+    row[party],
+    ...(buying ? [row.mine] : []),
+    row.vehicleNo,
+    row.biltyNo,
+    csvDecimal(row.weight),
+    csvDecimal(row[rate]),
+    csvDecimal(row[amount]),
+  ]);
+  rows.push([
+    copy.total,
+    null,
+    null,
+    ...(buying ? [null] : []),
+    null,
+    null,
+    csvDecimal(data.totals.weight),
+    null,
+    csvDecimal(data.totals[total]),
+  ]);
+  return renderCsv(
+    [
+      copy.orderNo,
+      copy.date,
+      copy[party],
+      ...(buying ? [copy.mine] : []),
+      copy.vehicle,
+      copy.bilty,
+      copy.weight,
+      copy[rate],
+      copy[amount],
+    ],
+    rows,
+  );
+}
+
+export function renderTradePdf(
+  side: TradeSide,
+  data: SalesData,
+  metadata: ExportDocumentMetadata,
+) {
+  const { profile } = metadata;
+  const { party, rate, amount, total, title } = tradeSide(side);
+  const buying = side === "buy";
+  const decimal = (value: string, scale: 2 | 3 = 2) =>
+    formatDecimal(value, scale, profile.numberFormat);
+  const money = profile.currencySymbol;
+  const columns: PdfTableColumn[] = [
+    { label: copy.orderNo, weight: 1.2, singleLine: true },
+    { label: copy.date, weight: 1.08, singleLine: true },
+    { label: copy[party], weight: 1.9 },
+    ...(buying ? [{ label: copy.mine, weight: 0.9 }] : []),
+    { label: copy.vehicle, weight: 1.1 },
+    { label: copy.bilty, weight: 1.1 },
+    {
+      label: `${copy.weight} (${settings.weightUnits[profile.weightUnit]})`,
+      weight: 1,
+      number: true,
+    },
+    { label: `${copy[rate]} (${money})`, weight: 1.2, number: true },
+    { label: `${copy[amount]} (${money})`, weight: 1.35, number: true },
+  ];
+  return renderTablePdf({
+    ...metadata,
+    title,
+    subtitle: exportSubtitle(
+      profile,
+      data.filters.period,
+      data.total,
+      data.filters.q,
+    ),
+    columns,
+    rows: data.rows.map((row) => [
+      row.orderNo,
+      formatDocumentDate(
+        parseBusinessDate(row.businessDate),
+        profile.dateFormat,
+      ),
+      row[party],
+      ...(buying ? [row.mine] : []),
+      row.vehicleNo,
+      row.biltyNo ?? documentPrint.missing,
+      decimal(row.weight, 3),
+      decimal(row[rate]),
+      decimal(row[amount]),
+    ]),
+    totalRows: [
+      [
+        copy.total,
+        "",
+        "",
+        ...(buying ? [""] : []),
+        "",
+        "",
+        decimal(data.totals.weight, 3),
+        "",
+        decimal(data.totals[total]),
+      ],
+    ],
     emptyMessage: copy.empty,
   });
 }
@@ -369,13 +500,23 @@ async function readDetailsExport(
   limit: number,
   now: Date,
 ): Promise<FilteredExportDocument> {
-  if (kind === "sales") {
+  if (kind === "sales" || kind === "sell" || kind === "buy") {
     const data = await readSalesDetailsExport(
       tx,
       actor,
       Object.fromEntries(filters),
       limit,
     );
+    if (kind !== "sales") {
+      const { filename } = tradeSide(kind);
+      return {
+        count: data.total,
+        filename,
+        targetType: kind === "buy" ? "purchase_details" : "supply_details",
+        csv: () => renderTradeCsv(kind, data),
+        pdf: (metadata) => renderTradePdf(kind, data, metadata),
+      };
+    }
     return {
       count: data.total,
       filename: "sales-details",

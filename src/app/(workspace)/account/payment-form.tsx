@@ -4,6 +4,7 @@ import { Wallet } from "lucide-react";
 import Link from "next/link";
 import { startTransition, useActionState, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { PreviewLink } from "@/components/workspace/preview-link";
 import { formatCurrency } from "@/domain/number-display";
 import type { PaymentDirection, PaymentMethod } from "@/generated/prisma/enums";
 import { account as t } from "@/i18n/messages/account-en";
@@ -40,14 +41,13 @@ export function PaymentForm(props: Props) {
           role="status"
         >
           {t.saved}{" "}
-          <Link
+          <PreviewLink
             className="font-semibold underline"
             href={`/account/vouchers/${state.saved.id}`}
-            target="_blank"
-            prefetch={false}
+            title={t.voucherTitle}
           >
             {t.openVoucher}
-          </Link>
+          </PreviewLink>
         </p>
       )}
       <PaymentDraft

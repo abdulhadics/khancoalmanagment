@@ -115,7 +115,7 @@ async function readTransactions(
   const where = {
     direction,
     method,
-    status,
+    status: status ?? { not: PaymentStatus.VOIDED },
     businessDate: { gte: start, lte: end ?? parseBusinessDate(asOf) },
     ...(search
       ? {
@@ -164,7 +164,7 @@ async function readVoucherSummary(tx: Prisma.TransactionClient, asOf: string) {
       COALESCE(SUM(amount) FILTER (WHERE ${uncleared} AND direction = 'IN'), 0)::text AS "unclearedReceived",
       COALESCE(SUM(amount) FILTER (WHERE ${uncleared} AND direction = 'OUT'), 0)::text AS "unclearedPaid"
     FROM payments
-    WHERE business_date <= ${asOf}::date
+    WHERE business_date <= ${asOf}::date AND status <> 'VOIDED'
   `;
   return { ...summary, voucherCount: Number(summary.voucherCount) };
 }

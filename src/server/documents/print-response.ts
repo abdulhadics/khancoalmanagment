@@ -24,8 +24,18 @@ function documentResponse(
   });
 }
 
-export function pdfResponse(body: Uint8Array<ArrayBuffer>, filename: string) {
-  return documentResponse(body, filename, "pdf", "application/pdf", "attachment");
+export function pdfResponse(
+  body: Uint8Array<ArrayBuffer>,
+  filename: string,
+  preview = false,
+) {
+  return documentResponse(
+    body,
+    filename,
+    "pdf",
+    "application/pdf",
+    preview ? "inline" : "attachment",
+  );
 }
 
 export function csvResponse(body: Uint8Array<ArrayBuffer>, filename: string) {

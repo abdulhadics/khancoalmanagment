@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { isProductionDeployment } from "./server/config/env";
+import { allowsPreviewFrame } from "./server/documents/preview";
 import {
   internalRequestIdHeader,
   logRequest,
@@ -11,6 +12,12 @@ export function proxy(request: NextRequest) {
   const nonce = randomBytes(18).toString("base64");
   const dev = process.env.NODE_ENV === "development";
   const deployed = isProductionDeployment();
+  const framed =
+    request.method === "GET" &&
+    allowsPreviewFrame(
+      request.nextUrl.pathname,
+      request.nextUrl.searchParams,
+    );
   const policy = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
@@ -21,7 +28,7 @@ export function proxy(request: NextRequest) {
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    `frame-ancestors ${framed ? "'self'" : "'none'"}`,
     ...(deployed ? ["upgrade-insecure-requests"] : []),
   ].join("; ");
 
@@ -32,7 +39,7 @@ export function proxy(request: NextRequest) {
   response.headers.set("X-Request-ID", requestId);
   response.headers.set("Content-Security-Policy", policy);
   response.headers.set("X-Content-Type-Options", "nosniff");
-  response.headers.set("X-Frame-Options", "DENY");
+  response.headers.set("X-Frame-Options", framed ? "SAMEORIGIN" : "DENY");
   response.headers.set("Referrer-Policy", "no-referrer");
   response.headers.set(
     "Permissions-Policy",

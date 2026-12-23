@@ -67,7 +67,7 @@ export function PickupForm({
       </Button>
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 text-start whitespace-normal">
           <div className="w-full max-w-lg rounded-xl border border-border bg-card p-6 shadow-xl">
             <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
               <div>

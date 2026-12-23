@@ -1,3 +1,4 @@
+import { PreviewLink } from "@/components/workspace/preview-link";
 import Link from "next/link";
 import { parseBusinessDate } from "@/domain/business-date";
 import { formatDocumentDate } from "@/domain/document-format";
@@ -62,13 +63,12 @@ export function RecentOrders({
                 <tr key={order.id}>
                   <th scope="row">
                     {mayPrint ? (
-                      <a
+                      <PreviewLink
                         href={`/orders/${order.id}/slip`}
-                        target="_blank"
-                        rel="noreferrer"
+                        title={order.orderNo}
                       >
                         {order.orderNo}
-                      </a>
+                      </PreviewLink>
                     ) : (
                       order.orderNo
                     )}
@@ -131,13 +131,12 @@ export function RecentTransactions({
               {transactions.map((voucher) => (
                 <tr key={voucher.id}>
                   <th scope="row">
-                    <a
+                    <PreviewLink
                       href={`/account/vouchers/${voucher.id}`}
-                      target="_blank"
-                      rel="noreferrer"
+                      title={voucher.voucherNo}
                     >
                       {voucher.voucherNo}
-                    </a>
+                    </PreviewLink>
                   </th>
                   <td>
                     <ActivityDate

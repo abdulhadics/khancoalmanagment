@@ -53,6 +53,8 @@ html.dark,
   --color-ring: var(--ring);
   --color-positive: var(--positive);
   --color-negative: var(--negative);
+  --color-destructive: var(--negative);
+  --color-input: var(--border);
   --color-warning: var(--warning);
 }
 

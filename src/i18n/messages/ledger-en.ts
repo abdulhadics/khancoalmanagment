@@ -77,7 +77,7 @@ export const ledgerMessages = {
   actions: "Actions",
   slip: "Slip",
   voucher: "Voucher",
-  pdf: "PDF / Print",
+  pdf: "Preview / Print",
   csv: "Export CSV",
   previous: "Previous",
   next: "Next",

@@ -12,6 +12,7 @@ import {
   type DocumentProfile,
   type PrintContext,
 } from "./print-data";
+import { isPreview, previewParameter } from "./preview";
 import {
   accessErrorResponse,
   csvResponse,
@@ -62,6 +63,7 @@ function exportQuery(params: URLSearchParams): {
   }
   const filters = new URLSearchParams(params);
   filters.delete("format");
+  filters.delete(previewParameter);
   filters.delete("page");
   filters.delete("pageSize");
   return { format, filters };
@@ -154,7 +156,7 @@ export async function exportFilteredDocument(
       generatedAt: now,
       preparedBy: actor.displayName,
     });
-    return pdfResponse(bytes, document.filename);
+    return pdfResponse(bytes, document.filename, isPreview(params));
   } catch (error) {
     const denied = accessErrorResponse(error);
     if (denied) return denied;

@@ -10,6 +10,8 @@ The application uses one role per active staff account. The server checks the ac
 | View dashboard | Full and backup status | Financial | Dispatch summary | Financial |
 | View parties and mines | Full | Full | Dispatch directory | Report filters and results |
 | Create, edit, deactivate or quick-add parties and mines | Yes | Yes | — | — |
+| Delete a party or mine that has no recorded activity | Yes | — | — | — |
+| Delete a delivery record or pickup | Yes | — | — | — |
 | Set or adjust opening balances | Yes | — | — | — |
 | View orders | All | All | Own orders dated today, with dispatch fields only | Read-only report rows |
 | Create orders, including bulk entry and duplication | Yes | Yes | Today, with dispatch fields only | — |

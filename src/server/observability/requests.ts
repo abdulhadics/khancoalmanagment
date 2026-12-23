@@ -42,8 +42,14 @@ const methods = new Set([
   "DELETE",
   "PATCH",
 ]);
-const details = new Set(["sales", "customers", "suppliers"]);
-const reports = new Set([...details, "customer", "supplier"]);
+const details = new Set(["sales", "sell", "buy", "customers", "suppliers"]);
+const reports = new Set([
+  "sales",
+  "customers",
+  "suppliers",
+  "customer",
+  "supplier",
+]);
 
 export function requestIdFromHeader(
   value: string | string[] | null | undefined,

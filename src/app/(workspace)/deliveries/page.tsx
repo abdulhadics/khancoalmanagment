@@ -1,6 +1,7 @@
 import { CheckCircle2, Clock, Filter, Scale } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { ConfirmDelete } from "@/components/workspace/confirm-delete";
 import { todayBusinessDate } from "@/domain/business-date";
 import { can, requirePermission } from "@/domain/permissions";
 import { deliveries as t } from "@/i18n/messages/deliveries-en";
@@ -11,6 +12,7 @@ import {
   readDeliveriesList,
   type DeliveryFilterOptions,
 } from "@/server/deliveries/queries";
+import { deleteDeliveryAction } from "./actions";
 import { DeliveryForm } from "./delivery-form";
 import { PickupForm } from "./pickup-form";
 
@@ -42,6 +44,7 @@ export default async function DeliveriesPage({
   ]);
 
   const canManage = can(actor.roleCode, "deliveries.manage");
+  const canDelete = can(actor.roleCode, "deliveries.delete");
 
   const pageQuery = (p: number) => {
     const q = new URLSearchParams();
@@ -203,14 +206,29 @@ export default async function DeliveriesPage({
                     </td>
                     {canManage && (
                       <td className="whitespace-nowrap p-3.5 text-right">
-                        {!row.isComplete && (
-                          <PickupForm
-                            deliveryRecordId={row.id}
-                            customerName={row.customerName}
-                            remainingWeight={row.remainingWeight}
+                        <div className="flex justify-end gap-2">
+                          {!row.isComplete && (
+                            <PickupForm
+                              deliveryRecordId={row.id}
+                              customerName={row.customerName}
+                              remainingWeight={row.remainingWeight}
+                              today={today}
+                            />
+                          )}
+                          <DeliveryForm
+                            key={`${row.id}:${row.orderedWeight}:${row.businessDate}:${row.notes}`}
                             today={today}
+                            customers={[]}
+                            record={row}
                           />
-                        )}
+                          {canDelete && (
+                            <ConfirmDelete
+                              kind="delivery"
+                              name={`${row.customerName} · ${row.orderedWeight} TON`}
+                              action={deleteDeliveryAction.bind(null, row.id)}
+                            />
+                          )}
+                        </div>
                       </td>
                     )}
                   </tr>

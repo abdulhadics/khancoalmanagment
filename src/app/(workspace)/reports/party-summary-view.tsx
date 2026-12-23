@@ -388,6 +388,7 @@ export async function PartySummaryView({
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline">
               <SalesExportLink
+                print={labels.title}
                 href={reportUrl(`${path}/export`, filters, { format: "pdf" })}
               >
                 <Printer size={16} aria-hidden="true" />

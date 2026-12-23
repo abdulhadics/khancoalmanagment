@@ -73,7 +73,7 @@ export function VoucherControls({
             name="businessDate"
             min={date}
             max={today}
-            defaultValue={today}
+            defaultValue={voiding ? date : today}
             className={fieldClass}
             required
           />

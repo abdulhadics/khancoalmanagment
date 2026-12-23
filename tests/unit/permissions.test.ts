@@ -25,6 +25,10 @@ describe("role permissions", () => {
     expect(can("OPERATOR", "expenses.manage")).toBe(false);
     expect(can("OWNER", "expenses.void")).toBe(true);
     expect(can("ACCOUNTANT", "expenses.void")).toBe(false);
+    expect(can("OWNER", "parties.delete")).toBe(true);
+    expect(can("ACCOUNTANT", "parties.delete")).toBe(false);
+    expect(can("OWNER", "deliveries.delete")).toBe(true);
+    expect(can("OPERATOR", "deliveries.delete")).toBe(false);
     expect(can("OPERATOR", "deliveries.manage")).toBe(true);
     expect(can("VIEWER", "deliveries.manage")).toBe(false);
     expect(can("VIEWER", "notifications.view")).toBe(true);

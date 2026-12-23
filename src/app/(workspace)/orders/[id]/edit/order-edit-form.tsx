@@ -198,6 +198,11 @@ export function OrderEditForm({
             </label>
           </>
         )}
+        {voiding && (
+          <p className="text-sm text-muted-foreground md:col-span-2">
+            {t.voidHelp}
+          </p>
+        )}
         {(voiding || mode === "correct") && (
           <label className="grid min-w-0 gap-1 text-sm font-semibold md:col-span-2">
             {voiding ? t.voidReason : t.postedReason}

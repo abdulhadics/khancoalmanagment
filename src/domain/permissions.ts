@@ -13,6 +13,7 @@ const policy = {
   "parties.view": dispatchers,
   "parties.manage": accountants,
   "parties.openingBalance": owners,
+  "parties.delete": owners,
   "orders.view": dispatchers,
   "orders.create": dispatchers,
   "orders.editPending": dispatchers,
@@ -38,6 +39,7 @@ const policy = {
   "expenses.void": owners,
   "deliveries.view": dispatchers,
   "deliveries.manage": dispatchers,
+  "deliveries.delete": owners,
   "notifications.view": allRoles,
   "notifications.manage": accountants,
 } as const satisfies Record<string, readonly RoleCode[]>;

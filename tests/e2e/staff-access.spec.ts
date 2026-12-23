@@ -346,7 +346,7 @@ test("Owner adds dispatch parties in place and posts an exact-priced truck", asy
   await expect(order).toContainText(/50\.03/);
   await expect(order).toContainText(/20\.01/);
   const slip = await order
-    .getByRole("link", { name: "Slip PDF" })
+    .getByRole("link", { name: "Preview slip" })
     .getAttribute("href");
   expect(slip).toBeTruthy();
   const response = await page.request.get(slip!);
@@ -415,11 +415,11 @@ test("Owner adds dispatch parties in place and posts an exact-priced truck", asy
   order = page.getByRole("row", { name: /KCS-901/ });
   await expect(order).toContainText(/20\.01/);
 
-  await order.getByRole("link", { name: "Void order", exact: true }).click();
+  await order.getByRole("link", { name: "Delete order", exact: true }).click();
   await page
-    .getByRole("textbox", { name: "Reason for voiding" })
+    .getByRole("textbox", { name: "Reason for deleting" })
     .fill("Browser test correction");
-  await page.getByRole("button", { name: "Void order", exact: true }).click();
+  await page.getByRole("button", { name: "Delete order", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Dispatch saved.");
   await expect(page.getByRole("row", { name: /KCS-901/ })).toHaveCount(0);
 
@@ -463,7 +463,7 @@ test("Owner adds dispatch parties in place and posts an exact-priced truck", asy
   await page.getByRole("link", { name: "View orders for this date" }).click();
   await expect(page.getByRole("row", { name: /BATCH-TEST-/ })).toHaveCount(7);
   const printUrl = await page
-    .getByRole("link", { name: "Print day report" })
+    .getByRole("link", { name: "Preview day report" })
     .getAttribute("href");
   const register = await page.request.get(printUrl!);
   expect(register.ok()).toBe(true);
@@ -476,7 +476,7 @@ test("Owner adds dispatch parties in place and posts an exact-priced truck", asy
     contentType: "application/pdf",
   });
   await page.goto("/details/sales?q=BATCH-TEST-");
-  const pdfLink = page.getByRole("link", { name: "PDF / Print" });
+  const pdfLink = page.getByRole("link", { name: "Preview / Print" });
   const csvLink = page.getByRole("link", { name: "CSV", exact: true });
   for (const index of [2, 5]) {
     await page
@@ -578,7 +578,7 @@ test("Owner records a quick receipt and a supplier payment with voucher PDFs", a
     quick.getByRole("status").filter({ hasText: "Voucher recorded." }),
   ).toBeVisible();
   const pdf = await quick
-    .getByRole("link", { name: "Open voucher PDF" })
+    .getByRole("link", { name: "Preview voucher" })
     .getAttribute("href");
   const response = await page.request.get(pdf!);
   expect(response.headers()["content-type"]).toMatch(/application\/pdf/);
@@ -732,7 +732,7 @@ test("Owner records a quick receipt and a supplier payment with voucher PDFs", a
     await payment.getByRole("button", { name: "Record payment" }).click();
     await expect(paymentType).toHaveValue("CASH");
     await expect(
-      payment.getByRole("link", { name: "Open voucher PDF" }),
+      payment.getByRole("link", { name: "Preview voucher" }),
     ).toBeVisible();
   }
 });

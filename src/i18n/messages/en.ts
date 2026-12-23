@@ -16,6 +16,8 @@ export const en = {
     orderEntry: "Order Entry",
     details: "Details",
     salesDetails: "Sales Details",
+    supplyDetails: "Supply (Sell)",
+    purchaseDetails: "Purchase (Buy)",
     customerDetails: "Customer Details",
     supplierDetails: "Supplier Details",
     account: "Account",

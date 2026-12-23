@@ -2,11 +2,16 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { PermissionDenied } from "@/domain/permissions";
+import type { DeleteResult } from "@/i18n/messages/delete-en";
 import {
   createDeliveryRecord,
   recordDeliveryPickup,
   completeDeliveryRecord,
+  deleteDeliveryPickup,
+  deleteDeliveryRecord,
+  updateDeliveryRecord,
   DeliveryCommandError,
   type DeliveryErrorCode,
 } from "@/server/deliveries/mutations";
@@ -39,6 +44,18 @@ export async function createDeliveryAction(
   try {
     const db = getDatabase();
     const context = await getRequestContext();
+
+    const deliveryRecordId = text(form, "deliveryRecordId");
+    if (deliveryRecordId) {
+      await updateDeliveryRecord(db, actor, context, {
+        deliveryRecordId,
+        businessDate: text(form, "businessDate"),
+        orderedWeight: text(form, "orderedWeight"),
+        notes: text(form, "notes"),
+      });
+      revalidatePath("/deliveries", "layout");
+      return { success: true };
+    }
 
     await createDeliveryRecord(db, actor, context, {
       key: text(form, "key") || randomUUID(),
@@ -128,4 +145,50 @@ export async function completeDeliveryAction(
     }
     return { error: "save" };
   }
+}
+
+function deleteFailure(error: unknown): DeleteResult {
+  if (error instanceof DeliveryCommandError)
+    return {
+      error:
+        error.code === "missing" || error.code === "closed"
+          ? error.code
+          : "save",
+    };
+  if (error instanceof PermissionDenied) return { error: "denied" };
+  return { error: "save" };
+}
+
+export async function deleteDeliveryAction(id: string): Promise<DeleteResult> {
+  await assertActionOrigin();
+  const actor = await requireActor();
+  try {
+    await deleteDeliveryRecord(
+      getDatabase(),
+      actor,
+      await getRequestContext(),
+      id,
+    );
+  } catch (error) {
+    return deleteFailure(error);
+  }
+  revalidatePath("/deliveries");
+  redirect("/deliveries");
+}
+
+export async function deletePickupAction(id: string): Promise<DeleteResult> {
+  await assertActionOrigin();
+  const actor = await requireActor();
+  try {
+    await deleteDeliveryPickup(
+      getDatabase(),
+      actor,
+      await getRequestContext(),
+      id,
+    );
+  } catch (error) {
+    return deleteFailure(error);
+  }
+  revalidatePath("/deliveries", "layout");
+  return {};
 }

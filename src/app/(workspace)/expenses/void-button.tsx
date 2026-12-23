@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Ban, X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { expenses as t } from "@/i18n/messages/expenses-en";
 import { voidExpenseAction, type ActionState } from "./actions";
@@ -32,14 +32,14 @@ export function VoidButton({ expenseId }: { expenseId: string }) {
           setState({});
           setIsOpen(true);
         }}
-        className="text-red-600 hover:bg-red-50 hover:text-red-700"
+        className="text-negative"
       >
-        <Ban size={14} className="me-1" />
-        {t.voidExpense}
+        <Trash2 size={14} aria-hidden="true" />
+        {t.delete}
       </Button>
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 text-start whitespace-normal">
           <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-xl">
             <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-base font-semibold">{t.voidExpense}</h3>
@@ -70,7 +70,7 @@ export function VoidButton({ expenseId }: { expenseId: string }) {
                   name="reason"
                   type="text"
                   required
-                  placeholder="Reason for voiding this expense"
+                  placeholder="e.g. Entered twice by mistake"
                   className="min-h-10 w-full rounded-lg border border-border bg-card px-3 text-sm"
                 />
               </div>
@@ -86,9 +86,9 @@ export function VoidButton({ expenseId }: { expenseId: string }) {
                 <Button
                   type="submit"
                   disabled={isPending}
-                  className="bg-red-600 text-white hover:bg-red-700"
+                  className="bg-negative hover:bg-negative/90"
                 >
-                  {isPending ? "Voiding…" : t.voidExpense}
+                  {isPending ? t.deleting : t.voidExpense}
                 </Button>
               </div>
             </form>

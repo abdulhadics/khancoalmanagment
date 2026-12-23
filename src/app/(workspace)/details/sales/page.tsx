@@ -13,6 +13,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { PreviewLink } from "@/components/workspace/preview-link";
 import { SalesPartyFilter } from "@/components/workspace/sales-party-filter";
 import { parseBusinessDate } from "@/domain/business-date";
 import { formatDocumentDate } from "@/domain/document-format";
@@ -331,14 +332,13 @@ function SalesTable({
               </td>
               <td className={cell}>
                 <div className="flex min-w-28 flex-wrap gap-x-2 gap-y-1 text-xs font-medium text-primary">
-                  <a
+                  <PreviewLink
                     className="hover:underline"
                     href={`/orders/${row.id}/slip`}
-                    target="_blank"
-                    rel="noopener"
+                    title={`${t.slip} ${row.orderNo}`}
                   >
                     {t.slip}
-                  </a>
+                  </PreviewLink>
                   <Link
                     className="hover:underline"
                     href={`/orders/${row.id}/edit`}
@@ -472,7 +472,7 @@ export default async function SalesDetailsPage({
             </Button>
             <Button asChild variant="outline" size="sm">
               <SalesExportLink
-                print
+                print={t.title}
                 href={`/details/sales/export?format=pdf&${exportQuery}`}
               >
                 <Printer size={16} aria-hidden />

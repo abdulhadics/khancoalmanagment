@@ -32,6 +32,7 @@ export default async function ExpensesPage({
     category: field("category"),
     from: field("from"),
     to: field("to"),
+    deleted: field("deleted") === "1",
     page: field("page") ? Number(field("page")) : 1,
   };
 
@@ -48,6 +49,7 @@ export default async function ExpensesPage({
     if (filters.category) q.set("category", filters.category);
     if (filters.from) q.set("from", filters.from);
     if (filters.to) q.set("to", filters.to);
+    if (filters.deleted) q.set("deleted", "1");
     q.set("page", String(p));
     return `/expenses?${q.toString()}`;
   };
@@ -72,7 +74,7 @@ export default async function ExpensesPage({
           <div className="mt-2 text-2xl font-bold">
             {formatCurrency(data.totalActiveAmount, preferences)}
           </div>
-          <span className="text-xs text-muted-foreground">Active non-voided expenses</span>
+          <span className="text-xs text-muted-foreground">{filters.deleted ? t.voided : "Expenses in this list"}</span>
         </div>
 
         <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
@@ -135,12 +137,22 @@ export default async function ExpensesPage({
           />
         </div>
 
+        <label className="flex min-h-10 items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            name="deleted"
+            value="1"
+            defaultChecked={filters.deleted}
+          />
+          {t.showDeleted}
+        </label>
+
         <div className="flex gap-2">
           <Button type="submit" variant="outline" className="flex items-center gap-1.5">
             <Filter size={15} />
             <span>Apply</span>
           </Button>
-          {(filters.category || filters.from || filters.to) && (
+          {(filters.category || filters.from || filters.to || filters.deleted) && (
             <Button asChild variant="outline">
               <Link href="/expenses">Reset</Link>
             </Button>
@@ -160,7 +172,7 @@ export default async function ExpensesPage({
                 <th className="p-3.5 text-right">{t.amount}</th>
                 <th className="p-3.5">Logged By</th>
                 <th className="p-3.5">{t.status}</th>
-                {canVoid && <th className="p-3.5 text-right">{t.actions}</th>}
+                {canManage && <th className="p-3.5 text-right">{t.actions}</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -188,7 +200,7 @@ export default async function ExpensesPage({
                         <div className="text-xs text-muted-foreground">{row.notes}</div>
                       )}
                       {row.voidReason && (
-                        <div className="text-xs text-red-500">Void reason: {row.voidReason}</div>
+                        <div className="text-xs text-red-500">{t.reason}: {row.voidReason}</div>
                       )}
                     </td>
                     <td className="whitespace-nowrap p-3.5 text-right font-semibold">
@@ -208,9 +220,18 @@ export default async function ExpensesPage({
                         </span>
                       )}
                     </td>
-                    {canVoid && (
+                    {canManage && (
                       <td className="whitespace-nowrap p-3.5 text-right">
-                        {!row.voidedAt && <VoidButton expenseId={row.id} />}
+                        {!row.voidedAt && (
+                          <div className="flex justify-end">
+                            <ExpenseForm
+                              key={`${row.id}:${row.amount}:${row.description}:${row.businessDate}:${row.category}:${row.notes}`}
+                              today={today}
+                              expense={row}
+                            />
+                            {canVoid && <VoidButton expenseId={row.id} />}
+                          </div>
+                        )}
                       </td>
                     )}
                   </tr>

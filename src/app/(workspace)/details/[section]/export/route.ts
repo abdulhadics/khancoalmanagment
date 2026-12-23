@@ -8,6 +8,8 @@ export const runtime = "nodejs";
 
 const detailsSections = {
   sales: "sales",
+  sell: "sell",
+  buy: "buy",
   customers: "customer",
   suppliers: "supplier",
 } as const;

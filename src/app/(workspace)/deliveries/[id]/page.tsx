@@ -2,12 +2,14 @@ import { ArrowLeft, Truck } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { ConfirmDelete } from "@/components/workspace/confirm-delete";
 import { todayBusinessDate } from "@/domain/business-date";
 import { can, requirePermission } from "@/domain/permissions";
 import { deliveries as t } from "@/i18n/messages/deliveries-en";
 import { requireActor } from "@/server/auth/request-context";
 import { getDatabase } from "@/server/db/client";
 import { readDeliveryDetail } from "@/server/deliveries/queries";
+import { deletePickupAction } from "../actions";
 import { PickupForm } from "../pickup-form";
 
 export default async function DeliveryDetailPage({
@@ -25,6 +27,7 @@ export default async function DeliveryDetailPage({
   if (!record) notFound();
 
   const canManage = can(actor.roleCode, "deliveries.manage");
+  const canDelete = can(actor.roleCode, "deliveries.delete");
 
   return (
     <div className="space-y-6 p-4 sm:p-6">
@@ -85,12 +88,13 @@ export default async function DeliveryDetailPage({
                 <th className="p-3.5 text-right">{t.deliveredWeight}</th>
                 <th className="p-3.5">{t.notes}</th>
                 <th className="p-3.5">Logged By</th>
+                {canDelete && <th className="p-3.5 text-right">Action</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {record.pickups.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="p-8 text-center text-muted-foreground">
+                  <td colSpan={6} className="p-8 text-center text-muted-foreground">
                     {t.noPickups}
                   </td>
                 </tr>
@@ -111,6 +115,15 @@ export default async function DeliveryDetailPage({
                     <td className="whitespace-nowrap p-3.5 text-xs text-muted-foreground">
                       {p.createdByName}
                     </td>
+                    {canDelete && (
+                      <td className="whitespace-nowrap p-3.5 text-right">
+                        <ConfirmDelete
+                          kind="pickup"
+                          name={`${p.vehicleNo ?? "—"} · ${p.weight} TON`}
+                          action={deletePickupAction.bind(null, p.id)}
+                        />
+                      </td>
+                    )}
                   </tr>
                 ))
               )}

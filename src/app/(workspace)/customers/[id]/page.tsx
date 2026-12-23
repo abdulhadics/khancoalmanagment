@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ConfirmDelete } from "@/components/workspace/confirm-delete";
 import { parseBusinessDate, todayBusinessDate } from "@/domain/business-date";
 import { formatDocumentDate } from "@/domain/document-format";
 import { formatCurrency } from "@/domain/number-display";
@@ -11,6 +12,7 @@ import { readCustomer } from "@/server/customers";
 import { getDatabase } from "@/server/db/client";
 import { readDocumentDisplayPreferences } from "@/server/settings/company";
 import { CustomerForm } from "../customer-form";
+import { deleteCustomerAction } from "../../delete-actions";
 
 export default async function CustomerPage({
   params,
@@ -63,6 +65,15 @@ export default async function CustomerPage({
         today={todayBusinessDate()}
         requestKey={randomUUID()}
       />
+      {can(actor.roleCode, "parties.delete") && (
+        <div className="mt-6 border-t border-border pt-4">
+          <ConfirmDelete
+            kind="customer"
+            name={customer.name}
+            action={deleteCustomerAction.bind(null, customer.id)}
+          />
+        </div>
+      )}
     </div>
   );
 }

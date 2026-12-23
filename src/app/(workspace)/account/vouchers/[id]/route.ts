@@ -3,6 +3,7 @@ import { readPaymentVoucher } from "@/server/account/voucher";
 import { renderPaymentVoucher } from "@/server/account/voucher-pdf";
 import { getRequestContext, requireActor } from "@/server/auth/request-context";
 import { getDatabase } from "@/server/db/client";
+import { isPreview } from "@/server/documents/preview";
 import {
   accessErrorResponse,
   pdfResponse,
@@ -12,7 +13,7 @@ import {
 export const runtime = "nodejs";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const actor = await requireActor();
@@ -28,6 +29,7 @@ export async function GET(
     return pdfResponse(
       await renderPaymentVoucher(data),
       `voucher-${data.voucherNo}`,
+      isPreview(new URL(request.url).searchParams),
     );
   } catch (error) {
     const failure = accessErrorResponse(error);

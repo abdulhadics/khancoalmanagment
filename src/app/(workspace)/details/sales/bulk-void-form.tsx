@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { Button } from "@/components/ui/button";
+import { PreviewLink } from "@/components/workspace/preview-link";
 import { salesDetailsMessages as t } from "@/i18n/messages/sales-details-en";
 import type { SalesVoidState } from "./actions";
 
@@ -111,7 +112,7 @@ export function SalesBulkVoidForm({
             <div className="flex flex-wrap gap-2">
               <Button
                 type="submit"
-                className="bg-destructive text-white hover:bg-destructive/85"
+                className="bg-negative hover:bg-negative/90"
                 disabled={pending}
               >
                 {pending ? t.saving : t.confirm}
@@ -163,31 +164,34 @@ export function SalesSelection({
     </Selection.Provider>
   );
 }
+
 export function SalesExportLink({
   href,
   children,
   print,
   ...props
-}: React.ComponentProps<"a"> & { href: string; print?: boolean }) {
+}: Omit<React.ComponentProps<"a">, "title"> & {
+  href: string;
+  /** Title of the on-screen preview. Leave out for a direct download. */
+  print?: string;
+}) {
   const selection = useContext(Selection);
   const ids = Array.from(
     selection?.selected ?? [],
     (value) => value.split(":")[0],
   );
-  return (
-    <a
-      {...props}
-      href={
-        ids.length
-          ? href +
-            (href.includes("?") ? "&" : "?") +
-            "selected=" +
-            encodeURIComponent(ids.join(","))
-          : href
-      }
-      target={print ? "_blank" : props.target}
-      rel={print ? "noopener" : props.rel}
-    >
+  const target = ids.length
+    ? href +
+      (href.includes("?") ? "&" : "?") +
+      "selected=" +
+      encodeURIComponent(ids.join(","))
+    : href;
+  return print ? (
+    <PreviewLink {...props} href={target} title={print}>
+      {children}
+    </PreviewLink>
+  ) : (
+    <a {...props} href={target}>
       {children}
     </a>
   );

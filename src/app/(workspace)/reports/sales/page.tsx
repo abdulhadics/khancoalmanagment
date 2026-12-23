@@ -403,9 +403,8 @@ export default async function SalesReportPage({
               </Button>
               <Button asChild variant="outline" size="sm">
                 <SalesExportLink
+                  print={t.title}
                   href={`/reports/sales/export?format=pdf&${parameters}`}
-                  target="_blank"
-                  rel="noopener"
                 >
                   <Printer size={16} aria-hidden />
                   {common.exportPdf}

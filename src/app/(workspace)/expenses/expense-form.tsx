@@ -1,12 +1,28 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { Plus, X } from "lucide-react";
+import { Pencil, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { expenses as t } from "@/i18n/messages/expenses-en";
 import { saveExpenseAction, type ActionState } from "./actions";
 
-export function ExpenseForm({ today }: { today: string }) {
+export type EditableExpense = {
+  id: string;
+  businessDate: string;
+  category: string;
+  description: string;
+  amount: string;
+  notes: string | null;
+};
+
+export function ExpenseForm({
+  today,
+  expense,
+}: {
+  today: string;
+  expense?: EditableExpense;
+}) {
+  const heading = expense ? t.editExpense : t.recordExpense;
   const [isOpen, setIsOpen] = useState(false);
   const [state, setState] = useState<ActionState>({});
   const [isPending, startTransition] = useTransition();
@@ -32,17 +48,23 @@ export function ExpenseForm({ today }: { today: string }) {
           setState({});
           setIsOpen(true);
         }}
+        variant={expense ? "ghost" : undefined}
+        size={expense ? "sm" : undefined}
         className="flex items-center gap-1.5"
       >
-        <Plus size={16} aria-hidden="true" />
-        <span>{t.recordExpense}</span>
+        {expense ? (
+          <Pencil size={14} aria-hidden="true" />
+        ) : (
+          <Plus size={16} aria-hidden="true" />
+        )}
+        <span>{expense ? t.edit : t.recordExpense}</span>
       </Button>
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 text-start whitespace-normal">
           <div className="w-full max-w-lg rounded-xl border border-border bg-card p-6 shadow-xl">
             <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
-              <h2 className="text-lg font-semibold">{t.recordExpense}</h2>
+              <h2 className="text-lg font-semibold">{heading}</h2>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
@@ -54,6 +76,9 @@ export function ExpenseForm({ today }: { today: string }) {
             </div>
 
             <form ref={formRef} action={handleSubmit} className="space-y-4">
+              {expense && (
+                <input type="hidden" name="expenseId" value={expense.id} />
+              )}
               {state.error && (
                 <div className="rounded-lg bg-red-500/10 p-3 text-sm text-red-600">
                   {t.errors[state.error as keyof typeof t.errors] ?? t.errors.save}
@@ -70,7 +95,7 @@ export function ExpenseForm({ today }: { today: string }) {
                     name="businessDate"
                     type="date"
                     required
-                    defaultValue={today}
+                    defaultValue={expense?.businessDate ?? today}
                     className="min-h-10 w-full rounded-lg border border-border bg-card px-3 text-sm"
                   />
                 </div>
@@ -83,6 +108,7 @@ export function ExpenseForm({ today }: { today: string }) {
                     id="category"
                     name="category"
                     required
+                    defaultValue={expense?.category}
                     className="min-h-10 w-full rounded-lg border border-border bg-card px-3 text-sm"
                   >
                     {Object.entries(t.categories).map(([key, label]) => (
@@ -102,6 +128,7 @@ export function ExpenseForm({ today }: { today: string }) {
                   id="amount"
                   name="amount"
                   type="text"
+                  defaultValue={expense?.amount}
                   required
                   placeholder="e.g. 15000"
                   className="min-h-10 w-full rounded-lg border border-border bg-card px-3 text-sm"
@@ -116,6 +143,7 @@ export function ExpenseForm({ today }: { today: string }) {
                   id="description"
                   name="description"
                   type="text"
+                  defaultValue={expense?.description}
                   required
                   placeholder="e.g. Yard office rent for November, Tea & refreshments for staff"
                   className="min-h-10 w-full rounded-lg border border-border bg-card px-3 text-sm"
@@ -130,6 +158,7 @@ export function ExpenseForm({ today }: { today: string }) {
                   id="notes"
                   name="notes"
                   rows={2}
+                  defaultValue={expense?.notes ?? ""}
                   placeholder="Optional details or reference receipt"
                   className="w-full rounded-lg border border-border bg-card p-3 text-sm"
                 />
@@ -144,7 +173,7 @@ export function ExpenseForm({ today }: { today: string }) {
                   Cancel
                 </Button>
                 <Button type="submit" disabled={isPending}>
-                  {isPending ? t.saving : t.saveExpense}
+                  {isPending ? t.saving : expense ? t.saveChanges : t.saveExpense}
                 </Button>
               </div>
             </form>

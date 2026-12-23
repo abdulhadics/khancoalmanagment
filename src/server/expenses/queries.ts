@@ -13,6 +13,7 @@ export type ExpenseFilterOptions = {
   from?: string;
   to?: string;
   category?: string;
+  deleted?: boolean;
   page?: number;
 };
 
@@ -35,7 +36,9 @@ export async function readExpensesList(
 ) {
   requirePermission(actor, "expenses.view");
 
-  const whereConditions: Prisma.ExpenseWhereInput = {};
+  const whereConditions: Prisma.ExpenseWhereInput = {
+    voidedAt: filters.deleted ? { not: null } : null,
+  };
 
   if (filters.category && filters.category !== "all") {
     whereConditions.category = filters.category as ExpenseCategory;
@@ -57,7 +60,7 @@ export async function readExpensesList(
     const [totalCount, activeAggregation, rawExpenses] = await Promise.all([
       database.expense.count({ where: whereConditions }),
       database.expense.aggregate({
-        where: { ...whereConditions, voidedAt: null },
+        where: whereConditions,
         _sum: { amount: true },
       }),
       database.expense.findMany({

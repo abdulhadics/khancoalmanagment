@@ -52,6 +52,8 @@ const createExpenseInput = z.strictObject({
     .transform((value) => value || null),
 });
 
+const updateExpenseInput = createExpenseInput.extend({ expenseId: z.uuid() });
+
 const voidExpenseInput = z.strictObject({
   key: keySchema,
   expenseId: z.uuid(),
@@ -145,6 +147,90 @@ export async function createExpense(
     );
 
     return { id: result.resourceIds[0] };
+  } catch (error) {
+    if (error instanceof PeriodLockedError) {
+      throw new ExpenseCommandError("closed", "businessDate");
+    }
+    throw error;
+  }
+}
+
+export async function updateExpense(
+  database: PrismaClient,
+  actor: LivePrincipal,
+  request: ExpenseRequest,
+  raw: unknown,
+  now = new Date(),
+) {
+  requirePermission(actor, "expenses.manage");
+  const parsed = updateExpenseInput.safeParse(raw);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw new ExpenseCommandError(
+      issue?.code === "too_small" ? "required" : "invalid",
+      String(issue?.path[0] ?? ""),
+    );
+  }
+  const input = parsed.data;
+  const date = validBusinessDate(input.businessDate, now);
+  const amount = validAmount(input.amount);
+
+  try {
+    await runIdempotentCommand(
+      database,
+      {
+        actorId: actor.userId,
+        key: input.key,
+        operation: "expense.update",
+        requestDigest: fingerprintCommand({ ...input, amount }),
+        expiresAt: new Date(now.getTime() + 30 * 24 * 60 * 60_000),
+      },
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM expenses WHERE id = ${input.expenseId}::uuid FOR UPDATE`;
+        const before = await tx.expense.findUnique({
+          where: { id: input.expenseId },
+        });
+        if (!before) throw new ExpenseCommandError("missing", "expenseId");
+        if (before.voidedAt)
+          throw new ExpenseCommandError("alreadyVoided", "expenseId");
+        await lockOpenBusinessMonths(tx, [before.businessDate, date]);
+        await tx.expense.update({
+          where: { id: input.expenseId },
+          data: {
+            businessDate: date,
+            category: input.category,
+            description: input.description,
+            amount,
+            notes: input.notes,
+          },
+          select: { id: true },
+        });
+        await appendAuditEvent(tx, {
+          ...request,
+          actor: { type: "USER", id: actor.userId },
+          area: "expenses",
+          action: "expense.update",
+          targetType: "expense",
+          targetId: input.expenseId,
+          outcome: "SUCCESS",
+          before: {
+            businessDate: before.businessDate.toISOString().slice(0, 10),
+            category: before.category,
+            amount: before.amount.toFixed(2),
+            description: before.description,
+          },
+          after: {
+            businessDate: input.businessDate,
+            category: input.category,
+            amount,
+            description: input.description,
+          },
+        });
+        return { resourceIds: [input.expenseId] };
+      },
+      (tx) => requireLivePermission(tx, actor, "expenses.manage", now),
+    );
+    return { id: input.expenseId };
   } catch (error) {
     if (error instanceof PeriodLockedError) {
       throw new ExpenseCommandError("closed", "businessDate");

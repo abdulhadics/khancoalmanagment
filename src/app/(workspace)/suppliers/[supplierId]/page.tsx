@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { ConfirmDelete } from "@/components/workspace/confirm-delete";
 import { todayBusinessDate } from "@/domain/business-date";
 import { can } from "@/domain/permissions";
 import { suppliersMessages as t } from "@/i18n/messages/suppliers-en";
@@ -14,6 +15,7 @@ import {
   editMineAction,
   editSupplierAction,
 } from "../actions";
+import { deleteMineAction, deleteSupplierAction } from "../../delete-actions";
 import {
   MineForm,
   OpeningCorrectionForm,
@@ -38,6 +40,7 @@ export default async function SupplierProfile({ params, searchParams }: Props) {
   if (!supplier) notFound();
   const { id, code, updatedAt, mines, ...fields } = supplier;
   const today = todayBusinessDate();
+  const mayDelete = can(actor.roleCode, "parties.delete");
 
   return (
     <>
@@ -73,6 +76,15 @@ export default async function SupplierProfile({ params, searchParams }: Props) {
             today={today}
             allowOpening={false}
           />
+          {mayDelete && (
+            <div className="mt-5 border-t border-border pt-4">
+              <ConfirmDelete
+                kind="supplier"
+                name={supplier.name}
+                action={deleteSupplierAction.bind(null, id)}
+              />
+            </div>
+          )}
         </section>
         <div className="grid content-start gap-4">
           <section className={panel} aria-labelledby="supplier-mines">
@@ -105,6 +117,15 @@ export default async function SupplierProfile({ params, searchParams }: Props) {
                           requestKey={randomUUID()}
                           initial={mine}
                         />
+                        {mayDelete && (
+                          <div className="mt-3">
+                            <ConfirmDelete
+                              kind="mine"
+                              name={`${mine.code} · ${mine.name}`}
+                              action={deleteMineAction.bind(null, id, mine.id)}
+                            />
+                          </div>
+                        )}
                       </div>
                     </details>
                   </li>

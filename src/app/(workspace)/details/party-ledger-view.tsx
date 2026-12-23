@@ -10,6 +10,7 @@ import { FileDown, Printer, Search } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { PreviewLink } from "@/components/workspace/preview-link";
 import { ReportPeriodFields } from "@/components/workspace/report-period-fields";
 import { parseBusinessDate } from "@/domain/business-date";
 import { formatDocumentDate } from "@/domain/document-format";
@@ -379,20 +380,22 @@ function LedgerTable({
               {showActions && (
                 <td className="px-3 py-3 text-end">
                   {showDispatchSlip && row.canPrintOrder && row.orderId && (
-                    <a
+                    <PreviewLink
                       className="font-semibold text-primary hover:underline"
                       href={`/orders/${row.orderId}/slip?party=${kind}`}
+                      title={`${partyDispatchSlips[kind].title} ${row.refNo ?? ""}`}
                     >
                       {partyDispatchSlips[kind].title}
-                    </a>
+                    </PreviewLink>
                   )}
                   {row.paymentId && (
-                    <a
+                    <PreviewLink
                       className="font-semibold text-primary hover:underline"
                       href={`/account/vouchers/${row.paymentId}`}
+                      title={`${t.voucher} ${row.refNo ?? ""}`}
                     >
                       {t.voucher}
-                    </a>
+                    </PreviewLink>
                   )}
                 </td>
               )}
@@ -462,6 +465,7 @@ export async function PartyLedgerView({
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline">
               <SalesExportLink
+                print={t.parties[kind].title}
                 href={ledgerUrl(`${path}/export`, filters, { format: "pdf" })}
               >
                 <Printer size={16} aria-hidden="true" />

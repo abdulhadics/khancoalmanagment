@@ -120,6 +120,31 @@ export function readLedgerPartyChoices(
   `);
 }
 
+// A deleted order or voucher and its same-day reversal cancel out exactly, so
+// hiding the pair never changes an opening, running, or closing balance.
+const excludesDeleted = Prisma.sql`
+  NOT (
+    EXISTS (
+      SELECT 1 FROM ledger_entries AS pair
+      WHERE (pair.reverses_id = entry.id OR pair.id = entry.reverses_id)
+        AND pair.business_date = entry.business_date
+    )
+    AND (
+      EXISTS (
+        SELECT 1 FROM order_revisions AS deleted_revision
+        JOIN orders AS deleted_order ON deleted_order.id = deleted_revision.order_id
+        WHERE deleted_revision.id = entry.order_revision_id
+          AND deleted_order.status = 'VOIDED'
+      )
+      OR EXISTS (
+        SELECT 1 FROM payments AS deleted_payment
+        WHERE deleted_payment.id = entry.payment_id
+          AND deleted_payment.status = 'VOIDED'
+      )
+    )
+  )
+`;
+
 const exact = Decimal.clone({ precision: 40 });
 
 async function readPeriodActivity(
@@ -141,7 +166,7 @@ async function readPeriodActivity(
   const [[periodTotals], [activity]] = await Promise.all([
     tx.$queryRaw<{ openingBalance: string; entryCount: bigint }[]>(Prisma.sql`
       SELECT COALESCE(SUM(entry.amount) FILTER (WHERE ${before}), 0)::text AS "openingBalance",
-        COUNT(*) FILTER (WHERE TRUE ${start}) AS "entryCount"
+        COUNT(*) FILTER (WHERE ${excludesDeleted} ${start}) AS "entryCount"
       FROM ledger_entries AS entry
       WHERE ${partyColumn} = ${partyId}::uuid AND entry.business_date <= ${period.to}::date
     `),
@@ -209,6 +234,7 @@ async function readLedgerLines(
         ) AS running_balance
       FROM ledger_entries AS entry
       WHERE ${partyColumn} = ${party.id}::uuid AND entry.business_date <= ${period.to}::date ${start}
+        AND ${excludesDeleted}
     )
   `;
   // The search and tab filters run after the window. Display sorting never

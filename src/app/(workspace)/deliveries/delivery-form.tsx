@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { Plus, X } from "lucide-react";
+import { Pencil, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { deliveries as t } from "@/i18n/messages/deliveries-en";
 import { createDeliveryAction, type DeliveryActionState } from "./actions";
@@ -11,10 +11,19 @@ type CustomerOption = { id: string; name: string; code: string };
 export function DeliveryForm({
   today,
   customers,
+  record,
 }: {
   today: string;
   customers: CustomerOption[];
+  record?: {
+    id: string;
+    customerName: string;
+    businessDate: string;
+    orderedWeight: string;
+    notes: string | null;
+  };
 }) {
+  const heading = record ? t.editRecord : t.newRecord;
   const [isOpen, setIsOpen] = useState(false);
   const [state, setState] = useState<DeliveryActionState>({});
   const [isPending, startTransition] = useTransition();
@@ -40,17 +49,23 @@ export function DeliveryForm({
           setState({});
           setIsOpen(true);
         }}
+        variant={record ? "outline" : undefined}
+        size={record ? "sm" : undefined}
         className="flex items-center gap-1.5"
       >
-        <Plus size={16} aria-hidden="true" />
-        <span>{t.newRecord}</span>
+        {record ? (
+          <Pencil size={14} aria-hidden="true" />
+        ) : (
+          <Plus size={16} aria-hidden="true" />
+        )}
+        <span>{record ? t.edit : t.newRecord}</span>
       </Button>
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 text-start whitespace-normal">
           <div className="w-full max-w-lg rounded-xl border border-border bg-card p-6 shadow-xl">
             <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
-              <h2 className="text-lg font-semibold">{t.newRecord}</h2>
+              <h2 className="text-lg font-semibold">{heading}</h2>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
@@ -67,6 +82,18 @@ export function DeliveryForm({
                 </div>
               )}
 
+              {record ? (
+                <>
+                  <input
+                    type="hidden"
+                    name="deliveryRecordId"
+                    value={record.id}
+                  />
+                  <p className="text-sm">
+                    {t.customer}: <strong>{record.customerName}</strong>
+                  </p>
+                </>
+              ) : (
               <div className="space-y-1.5">
                 <label htmlFor="customerId" className="block text-sm font-medium">
                   {t.customer}
@@ -85,6 +112,7 @@ export function DeliveryForm({
                   ))}
                 </select>
               </div>
+              )}
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
@@ -96,7 +124,7 @@ export function DeliveryForm({
                     name="businessDate"
                     type="date"
                     required
-                    defaultValue={today}
+                    defaultValue={record?.businessDate ?? today}
                     className="min-h-10 w-full rounded-lg border border-border bg-card px-3 text-sm"
                   />
                 </div>
@@ -109,6 +137,7 @@ export function DeliveryForm({
                     id="orderedWeight"
                     name="orderedWeight"
                     type="text"
+                    defaultValue={record?.orderedWeight}
                     required
                     placeholder="e.g. 50.000"
                     className="min-h-10 w-full rounded-lg border border-border bg-card px-3 text-sm"
@@ -124,6 +153,7 @@ export function DeliveryForm({
                   id="notes"
                   name="notes"
                   rows={2}
+                  defaultValue={record?.notes ?? ""}
                   placeholder="Order or payment reference, terms of pickup"
                   className="w-full rounded-lg border border-border bg-card p-3 text-sm"
                 />
@@ -138,7 +168,7 @@ export function DeliveryForm({
                   Cancel
                 </Button>
                 <Button type="submit" disabled={isPending}>
-                  {isPending ? t.saving : t.save}
+                  {isPending ? t.saving : record ? t.saveChanges : t.save}
                 </Button>
               </div>
             </form>
