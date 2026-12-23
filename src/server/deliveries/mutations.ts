@@ -37,7 +37,7 @@ export class DeliveryCommandError extends Error {
 
 const keySchema = z.uuid();
 const businessDateSchema = z.string().length(10);
-const weightSchema = z.string().trim().regex(/^\d+(\.\d{1,3})?$/, "Invalid weight");
+const weightSchema = z.string().trim().transform((value) => value.replace(/,(?=\d{3}(?:\D|$))/g, "")).pipe(z.string().regex(/^\d+(\.\d{1,3})?$/, "Invalid weight"));
 
 const createDeliveryInput = z.strictObject({
   key: keySchema,

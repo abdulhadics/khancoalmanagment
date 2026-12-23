@@ -1,3 +1,10 @@
+import {
+  RowActions,
+  RowLink,
+  RowPreview,
+} from "@/components/workspace/row-actions";
+import { MoreFilters } from "@/components/workspace/more-filters";
+import { FilterHint } from "@/components/workspace/filter-hint";
 import { ListPager } from "@/components/workspace/list-pager";
 import { randomUUID } from "node:crypto";
 import {
@@ -13,7 +20,6 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
-import { PreviewLink } from "@/components/workspace/preview-link";
 import { SalesPartyFilter } from "@/components/workspace/sales-party-filter";
 import { parseBusinessDate } from "@/domain/business-date";
 import { formatDocumentDate } from "@/domain/document-format";
@@ -28,7 +34,6 @@ import {
   salesFilterParameters,
   SalesFiltersError,
   salesPageSizes,
-  salesSortColumns,
   type SalesFilters,
   type SalesSortColumn,
 } from "@/server/reporting/sales-details";
@@ -54,7 +59,6 @@ const control =
 const cell = "px-3 py-2.5 align-middle";
 const numberCell = `${cell} text-end whitespace-nowrap tabular-nums`;
 const numericColumns = new Set<SalesSortColumn>([
-  "weight",
   "purchaseRate",
   "buyAmount",
   "sellRate",
@@ -97,32 +101,6 @@ function SalesFiltersForm({
     >
       <input type="hidden" name="sort" value={filters.sort} />
       <input type="hidden" name="direction" value={filters.direction} />
-      <FilterField label={t.year}>
-        <input
-          className={control}
-          name="year"
-          type="number"
-          inputMode="numeric"
-          min="1000"
-          max="9999"
-          defaultValue={value("year")}
-          placeholder={t.allYears}
-        />
-      </FilterField>
-      <FilterField label={t.month}>
-        <select
-          className={control}
-          name="month"
-          defaultValue={value("month") ?? ""}
-        >
-          <option value="">{t.allMonths}</option>
-          {t.months.map((month, index) => (
-            <option key={month} value={index + 1}>
-              {month}
-            </option>
-          ))}
-        </select>
-      </FilterField>
       <FilterField label={t.from}>
         <input
           className={control}
@@ -159,24 +137,53 @@ function SalesFiltersForm({
           placeholder={t.searchPlaceholder}
         />
       </FilterField>
-      <FilterField label={t.pageSize}>
-        <select
-          name="pageSize"
-          className={control}
-          defaultValue={filters.pageSize}
-        >
-          {salesPageSizes.map((size) => (
-            <option key={size} value={size}>
-              {size}
-            </option>
-          ))}
-        </select>
-      </FilterField>
+      <MoreFilters open={Boolean(value("month") || value("year"))}>
+        <FilterField label={t.month}>
+          <select
+            className={control}
+            name="month"
+            defaultValue={value("month") ?? ""}
+          >
+            <option value="">{t.allMonths}</option>
+            {t.months.map((month, index) => (
+              <option key={month} value={index + 1}>
+                {month}
+              </option>
+            ))}
+          </select>
+        </FilterField>
+        <FilterField label={t.year}>
+          <input
+            className={control}
+            name="year"
+            type="number"
+            inputMode="numeric"
+            min="1000"
+            max="9999"
+            defaultValue={value("year")}
+            placeholder={t.allYears}
+          />
+        </FilterField>
+        <FilterField label={t.pageSize}>
+          <select
+            name="pageSize"
+            className={control}
+            defaultValue={filters.pageSize}
+          >
+            {salesPageSizes.map((size) => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
+          </select>
+        </FilterField>
+      </MoreFilters>
       <div className="flex flex-wrap gap-2 sm:col-span-2 xl:col-span-4">
         <Button type="submit">{t.filter}</Button>
         <Button variant="ghost" asChild>
           <Link href="/details/sales">{t.clear}</Link>
         </Button>
+        <FilterHint />
       </div>
     </form>
   );
@@ -208,35 +215,50 @@ function detailsHref(
   return `/details/sales?${params}`;
 }
 
+const sortGroups = [
+  ["orderNo", "businessDate"],
+  ["customer", "supplier", "mine"],
+  ["vehicleNo", "weight"],
+  ["buyAmount", "purchaseRate"],
+  ["sellAmount", "sellRate"],
+  ["profit"],
+] as const satisfies readonly (readonly SalesSortColumn[])[];
+
 function SortHeading({
-  column,
+  columns,
   filters,
-  label,
 }: {
-  column: SalesSortColumn;
+  columns: { column: SalesSortColumn; label: string }[];
   filters: SalesFilters;
-  label: string;
 }) {
-  const active = column === filters.sort;
   const asc = filters.direction === "asc";
-  const direction = active && asc ? "desc" : "asc";
-  const icon = active ? (asc ? ArrowUp : ArrowDown) : ArrowUpDown;
-  const Icon = icon;
-  const numeric = numericColumns.has(column);
+  const current = columns.some(({ column }) => column === filters.sort);
+  const numeric = numericColumns.has(columns[0].column);
   return (
     <th
       scope="col"
-      aria-sort={active ? (asc ? "ascending" : "descending") : undefined}
+      aria-sort={current ? (asc ? "ascending" : "descending") : undefined}
       className={`${cell} font-semibold whitespace-nowrap ${numeric ? "text-end" : "text-start"}`}
     >
-      <Link
-        className="inline-flex items-center gap-1.5 rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-        href={detailsHref(filters, { sort: column, direction })}
-        prefetch={false}
-      >
-        {label}
-        <Icon size={12} aria-hidden />
-      </Link>
+      {columns.map(({ column, label }) => {
+        const active = column === filters.sort;
+        const Icon = active ? (asc ? ArrowUp : ArrowDown) : ArrowUpDown;
+        return (
+          <span key={column} className="block">
+            <Link
+              className="inline-flex items-center gap-1.5 rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              href={detailsHref(filters, {
+                sort: column,
+                direction: active && asc ? "desc" : "asc",
+              })}
+              prefetch={false}
+            >
+              {label}
+              <Icon size={12} aria-hidden />
+            </Link>
+          </span>
+        );
+      })}
     </th>
   );
 }
@@ -256,12 +278,12 @@ function SalesTable({
   const weight = (value: string) => formatDecimal(value, 3, prefs.numberFormat);
   return (
     <div
-      className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
+      className="overflow-x-auto pin-actions focus-visible:outline-2 focus-visible:outline-ring"
       aria-label={t.title}
       role="region"
       tabIndex={0}
     >
-      <table className="w-full min-w-[74rem] text-sm">
+      <table className="w-full text-sm">
         <caption className="sr-only">{t.title}</caption>
         <thead className="border-b border-border bg-muted/65 text-muted-foreground">
           <tr>
@@ -270,16 +292,17 @@ function SalesTable({
                 <SelectAllSalesOrders />
               </th>
             )}
-            {salesSortColumns.map((column) => (
+            {sortGroups.map((columns) => (
               <SortHeading
-                key={column}
-                column={column}
+                key={columns[0]}
                 filters={data.filters}
-                label={
-                  column === "weight"
-                    ? `${t.columns.weight} (${t.units[prefs.weightUnit]})`
-                    : t.columns[column]
-                }
+                columns={columns.map((column) => ({
+                  column,
+                  label:
+                    column === "weight"
+                      ? `${t.columns.weight} (${t.units[prefs.weightUnit]})`
+                      : t.columns[column],
+                }))}
               />
             ))}
             <th scope="col" className={`${cell} text-start font-semibold`}>
@@ -303,66 +326,63 @@ function SalesTable({
                 className={`${cell} text-start font-semibold whitespace-nowrap`}
               >
                 {row.orderNo}
-              </th>
-              <td className={`${cell} whitespace-nowrap`}>
-                <time dateTime={row.businessDate}>
+                <time
+                  dateTime={row.businessDate}
+                  className="block font-normal text-muted-foreground"
+                >
                   {formatDocumentDate(
                     parseBusinessDate(row.businessDate),
                     prefs.dateFormat,
                   )}
                 </time>
-              </td>
+              </th>
               <td className={`${cell} min-w-24 [overflow-wrap:anywhere]`}>
                 {row.customer}
+                <span className="block text-muted-foreground">
+                  {row.supplier} · {row.mine}
+                </span>
               </td>
-              <td className={`${cell} min-w-24 [overflow-wrap:anywhere]`}>
-                {row.supplier}
+              <td className={`${cell} whitespace-nowrap`}>
+                {row.vehicleNo}
+                <span className="block text-muted-foreground tabular-nums">
+                  {weight(row.weight)}
+                </span>
               </td>
-              <td className={cell}>{row.mine}</td>
-              <td className={`${cell} whitespace-nowrap`}>{row.vehicleNo}</td>
-              <td className={numberCell}>{weight(row.weight)}</td>
-              <td className={numberCell}>{money(row.purchaseRate)}</td>
-              <td className={numberCell}>{money(row.buyAmount)}</td>
-              <td className={numberCell}>{money(row.sellRate)}</td>
-              <td className={numberCell}>{money(row.sellAmount)}</td>
+              <td className={numberCell}>
+                {money(row.buyAmount)}
+                <span className="block text-muted-foreground">
+                  {money(row.purchaseRate)}
+                </span>
+              </td>
+              <td className={numberCell}>
+                {money(row.sellAmount)}
+                <span className="block text-muted-foreground">
+                  {money(row.sellRate)}
+                </span>
+              </td>
               <td
                 className={`${numberCell} font-medium ${row.profit.startsWith("-") ? "text-destructive" : "text-positive"}`}
               >
                 {money(row.profit)}
               </td>
               <td className={cell}>
-                <div className="flex min-w-28 flex-wrap gap-x-2 gap-y-1 text-xs font-medium text-primary">
-                  <PreviewLink
-                    className="hover:underline"
+                <RowActions>
+                  <RowPreview
                     href={`/orders/${row.id}/slip`}
                     title={`${t.slip} ${row.orderNo}`}
-                  >
-                    {t.slip}
-                  </PreviewLink>
-                  <Link
-                    className="hover:underline"
-                    href={`/orders/${row.id}/edit`}
-                    prefetch={false}
-                  >
-                    {t.edit}
-                  </Link>
-                  <Link
-                    className="hover:underline"
+                  />
+                  <RowLink kind="edit" href={`/orders/${row.id}/edit`} />
+                  <RowLink
+                    kind="copy"
                     href={`/orders?date=${row.businessDate}&duplicate=${row.id}`}
-                    prefetch={false}
-                  >
-                    {t.duplicate}
-                  </Link>
+                  />
                   {allowVoid && (
-                    <Link
-                      className="text-destructive hover:underline"
+                    <RowLink
+                      kind="delete"
                       href={`/orders/${row.id}/edit?void=1`}
-                      prefetch={false}
-                    >
-                      {t.void}
-                    </Link>
+                    />
                   )}
-                </div>
+                </RowActions>
               </td>
             </tr>
           ))}
@@ -371,15 +391,13 @@ function SalesTable({
           <tr>
             <th
               scope="row"
-              colSpan={canSelect ? 7 : 6}
+              colSpan={canSelect ? 3 : 2}
               className={`${cell} text-start`}
             >
               {t.totals}
             </th>
-            <td className={numberCell}>{weight(data.totals.weight)}</td>
-            <td />
+            <td className={cell}>{weight(data.totals.weight)}</td>
             <td className={numberCell}>{money(data.totals.purchases)}</td>
-            <td />
             <td className={numberCell}>{money(data.totals.sales)}</td>
             <td className={numberCell}>{money(data.totals.profit)}</td>
             <td />

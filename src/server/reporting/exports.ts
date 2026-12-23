@@ -49,7 +49,7 @@ import {
 } from "./sales-report";
 
 export type ReportSection =
-  "sales" | "customers" | "customer" | "suppliers" | "supplier";
+  "sales" | "purchases" | "customers" | "customer" | "suppliers" | "supplier";
 type SalesReport = Awaited<ReturnType<typeof readSalesReportExport>>;
 type PartyReport = Awaited<ReturnType<typeof readPartySummaryReport>>;
 
@@ -67,6 +67,10 @@ const salesMeasures: readonly Measure<SalesTotals>[] = [
   { field: "purchases", label: report.purchases, scale: 2, width: 1.06 },
   { field: "profit", label: report.profit, scale: 2, width: 1.06 },
 ];
+
+const purchaseMeasures = salesMeasures.filter(
+  ({ field }) => field !== "sales" && field !== "profit",
+);
 
 function partyMeasures(
   kind: LedgerParty,
@@ -127,12 +131,15 @@ function measureColumns<T>(
   }));
 }
 
-function salesIdentityColumns(group: SalesReportGroup): PdfTableColumn[] {
+function salesIdentityColumns(
+  group: SalesReportGroup,
+  purchases = false,
+): PdfTableColumn[] {
   return group === "entry"
     ? [
         { label: report.groups.entry, weight: 1.17, singleLine: true },
         { label: copy.date, weight: 1.12, singleLine: true },
-        { label: copy.customer, weight: 1.42 },
+        ...(purchases ? [] : [{ label: copy.customer, weight: 1.42 }]),
         { label: copy.supplier, weight: 1.42 },
         { label: copy.mine, weight: 0.79 },
         { label: copy.vehicle, weight: 0.93 },
@@ -150,6 +157,7 @@ function salesIdentity(
   row: SalesReportRow,
   group: SalesReportGroup,
   profile?: DocumentProfile,
+  purchases = false,
 ) {
   const date =
     row.businessDate && profile
@@ -162,7 +170,7 @@ function salesIdentity(
     return [
       row.label,
       date,
-      row.customer,
+      ...(purchases ? [] : [row.customer]),
       row.supplier,
       row.mine,
       row.vehicleNo,
@@ -170,23 +178,24 @@ function salesIdentity(
   return [group === "date" ? (date ?? row.label) : row.label];
 }
 
-function salesReportCsv(data: SalesReport) {
+function salesReportCsv(data: SalesReport, purchases = false) {
   const { groupBy } = data.filters;
-  const identity = salesIdentityColumns(groupBy);
+  const identity = salesIdentityColumns(groupBy, purchases);
+  const measures = purchases ? purchaseMeasures : salesMeasures;
   return renderCsv(
     [
       ...identity.map(({ label }) => label),
-      ...salesMeasures.map(({ label }) => label),
+      ...measures.map(({ label }) => label),
     ],
     [
       ...data.rows.map((row) => [
-        ...salesIdentity(row, groupBy),
-        ...csvMeasures(salesMeasures, row),
+        ...salesIdentity(row, groupBy, undefined, purchases),
+        ...csvMeasures(measures, row),
       ]),
       [
         report.grandTotal,
         ...identity.slice(1).map(() => null),
-        ...csvMeasures(salesMeasures, data.totals),
+        ...csvMeasures(measures, data.totals),
       ],
     ],
   );
@@ -195,28 +204,30 @@ function salesReportCsv(data: SalesReport) {
 export function renderSalesReportPdf(
   data: SalesReport,
   metadata: ExportDocumentMetadata,
+  purchases = false,
 ) {
   const { profile } = metadata;
   const { groupBy, period } = data.filters;
-  const identity = salesIdentityColumns(groupBy);
+  const identity = salesIdentityColumns(groupBy, purchases);
+  const measures = purchases ? purchaseMeasures : salesMeasures;
   return renderTablePdf({
     ...metadata,
-    title: messages.nav.salesReport,
+    title: purchases ? messages.nav.purchaseReport : messages.nav.salesReport,
     subtitle: exportSubtitle(profile, period, data.total, "", [
       report.grouped(report.groups[groupBy]),
     ]),
-    columns: [...identity, ...measureColumns(salesMeasures, profile)],
+    columns: [...identity, ...measureColumns(measures, profile)],
     rows: data.rows.map((row) => [
-      ...salesIdentity(row, groupBy, profile).map(
+      ...salesIdentity(row, groupBy, profile, purchases).map(
         (value) => value ?? documentPrint.missing,
       ),
-      ...pdfMeasures(salesMeasures, row, profile),
+      ...pdfMeasures(measures, row, profile),
     ]),
     totalRows: [
       [
         report.grandTotal,
         ...identity.slice(1).map(() => ""),
-        ...pdfMeasures(salesMeasures, data.totals, profile),
+        ...pdfMeasures(measures, data.totals, profile),
       ],
     ],
     emptyMessage: copy.empty,
@@ -297,7 +308,8 @@ async function loadReportExport(
   ) {
     throw new FilteredExportError(copy.invalid, 400);
   }
-  if (section === "sales") {
+  if (section === "sales" || section === "purchases") {
+    const purchases = section === "purchases";
     const data = await readSalesReportExport(
       tx,
       actor,
@@ -307,10 +319,10 @@ async function loadReportExport(
     );
     return {
       count: data.total,
-      filename: "sales-report",
-      targetType: "sales_report",
-      csv: () => salesReportCsv(data),
-      pdf: (metadata) => renderSalesReportPdf(data, metadata),
+      filename: `${section}-report`,
+      targetType: purchases ? "purchase_report" : "sales_report",
+      csv: () => salesReportCsv(data, purchases),
+      pdf: (metadata) => renderSalesReportPdf(data, metadata, purchases),
     };
   }
   if (section === "customers" || section === "suppliers") {

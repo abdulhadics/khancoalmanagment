@@ -69,6 +69,15 @@ function compute(row: Draft, financial: boolean) {
   }
 }
 
+// From the large breakpoint every truck is one line under shared headings,
+// like a paper register. Smaller screens keep a labelled card per truck.
+const lineClass = (financial: boolean) =>
+  financial
+    ? "xl:grid-cols-[1.9fr_1.9fr_1fr_1fr_0.65fr_0.95fr_1.3fr_0.95fr_1.3fr_3.6rem]"
+    : "xl:grid-cols-[1.7fr_1.7fr_1.2fr_1.1fr_0.8fr_0.9fr_1.2fr_3.75rem]";
+const amountClass =
+  "flex min-h-10 items-center rounded-lg bg-muted px-2 text-xs font-semibold whitespace-nowrap tabular-nums xl:px-1.5 xl:text-[0.6875rem] 2xl:text-xs";
+
 const fieldClass =
   "min-h-10 w-full min-w-0 rounded-lg border border-border bg-card px-2 text-sm aria-invalid:border-negative";
 
@@ -495,6 +504,14 @@ function GridForm({
               onChange={(event) => setDate(event.target.value)}
             />
           </label>
+          <Button
+            type="button"
+            disabled={pending || rows.length >= 100}
+            onClick={() => addRow()}
+          >
+            <Plus size={18} aria-hidden="true" />
+            {t.addTruck}
+          </Button>
           <div className="ms-auto flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-sm">
               <input
@@ -565,279 +582,312 @@ function GridForm({
               {t.errors[code]}
             </p>
           ))}
-        <div className="grid gap-3 px-4 pb-4 sm:px-5">
-          {rows.map((row, index) => {
-            const mines =
-              suppliers.find(({ id }) => id === row.supplierId)?.mines ?? [];
-            const rendered = compute(row, financial);
-            const problems =
-              state.issues?.filter(
-                (issue) =>
-                  issue.row !== undefined &&
-                  submittedRows[issue.row] === row.localId,
-              ) ?? [];
-            const issueFor = (field: string) =>
-              problems.find((issue) => issue.field === field);
-            const issueId = (key: keyof typeof t.fields) =>
-              `${validationId}-${row.localId}-${key}`;
-            const feedback = (key: keyof typeof t.fields) => ({
-              "aria-invalid": Boolean(issueFor(key)),
-              "aria-describedby": issueFor(key) ? issueId(key) : undefined,
-            });
-            const name = (field: keyof typeof t.fields) =>
-              `${t.fields[field]} ${index + 1}`;
-            const field = (key: keyof typeof t.fields, child: ReactNode) => {
-              const issue = issueFor(key);
-              return (
-                <div className="grid min-w-0 content-start gap-1">
-                  <span className="text-sm font-medium">
-                    {t.fields[key]}
-                    {key === "weight"
-                      ? ` (${unit})`
-                      : key === "purchaseRate" || key === "sellRate"
-                        ? ` (${t.perWeight(unit)})`
-                        : ""}
-                  </span>
-                  {child}
-                  {issue && (
-                    <span id={issueId(key)} className="text-xs text-negative">
-                      {t.errors[issue.code]}
-                    </span>
-                  )}
-                </div>
-              );
-            };
-            const input = (
-              key: keyof typeof t.fields,
-              mode: "text" | "decimal" = "text",
-              max = 64,
-            ) =>
-              field(
-                key,
-                <input
-                  className={fieldClass}
-                  value={row[key]}
-                  aria-label={name(key)}
-                  {...feedback(key)}
-                  inputMode={mode}
-                  maxLength={max}
-                  disabled={pending}
-                  onChange={(event) =>
-                    updateRow(row.localId, { [key]: event.target.value })
-                  }
-                />,
-              );
-            return (
-              <fieldset
-                key={row.localId}
-                className="min-w-0 rounded-xl border border-border bg-background p-3 sm:p-4"
-                disabled={pending}
-              >
-                <legend className="px-2 text-sm font-semibold">
-                  {t.row(index + 1)}
-                </legend>
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 2xl:grid-cols-7">
-                  {field(
-                    "customerId",
-                    <div className="flex min-w-0 gap-1.5">
-                      <select
-                        aria-label={name("customerId")}
-                        {...feedback("customerId")}
-                        className={fieldClass}
-                        value={row.customerId}
-                        onChange={(event) =>
-                          updateRow(row.localId, {
-                            customerId: event.target.value,
-                          })
-                        }
-                      >
-                        <option value="">{t.chooseCustomer}</option>
-                        {customers.map((party) => (
-                          <option key={party.id} value={party.id}>
-                            {party.name}
-                          </option>
-                        ))}
-                      </select>
-                      {managesParties && (
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="outline"
-                          aria-label={t.addCustomer}
-                          onClick={() =>
-                            setQuick({ kind: "customer", localId: row.localId })
-                          }
-                        >
-                          <Plus size={17} />
-                        </Button>
-                      )}
-                    </div>,
-                  )}
-                  {field(
-                    "supplierId",
-                    <div className="flex min-w-0 gap-1.5">
-                      <select
-                        aria-label={name("supplierId")}
-                        {...feedback("supplierId")}
-                        className={fieldClass}
-                        value={row.supplierId}
-                        disabled={sameSupplier && index > 0}
-                        onChange={(event) =>
-                          changeSupplier(row.localId, event.target.value)
-                        }
-                      >
-                        <option value="">{t.chooseSupplier}</option>
-                        {suppliers.map((party) => (
-                          <option key={party.id} value={party.id}>
-                            {party.name}
-                          </option>
-                        ))}
-                      </select>
-                      {managesParties && (!sameSupplier || index === 0) && (
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="outline"
-                          aria-label={t.addSupplier}
-                          onClick={() =>
-                            setQuick({ kind: "supplier", localId: row.localId })
-                          }
-                        >
-                          <Plus size={17} />
-                        </Button>
-                      )}
-                    </div>,
-                  )}
-                  {field(
-                    "mineId",
-                    <select
-                      aria-label={name("mineId")}
-                      {...feedback("mineId")}
-                      className={fieldClass}
-                      value={row.mineId}
-                      disabled={!row.supplierId || (sameMine && index > 0)}
-                      onChange={(event) =>
-                        updateRow(row.localId, { mineId: event.target.value })
-                      }
+        <div className="overflow-x-auto px-4 pb-4 sm:px-5">
+          <div className="grid gap-3 xl:gap-1.5">
+            <div
+              aria-hidden="true"
+              className={`hidden gap-1.5 border-b border-border px-2 pb-2 text-xs font-semibold text-muted-foreground xl:grid ${lineClass(financial)}`}
+            >
+              {(
+                [
+                  t.fields.customerId,
+                  t.fields.supplierId,
+                  t.fields.mineId,
+                  t.fields.vehicleNo,
+                  `${t.fields.weight} (${unit})`,
+                  ...(financial
+                    ? [
+                        `${t.fields.purchaseRate} (${t.perWeight(unit)})`,
+                        t.truckBuy,
+                      ]
+                    : []),
+                  `${t.fields.sellRate} (${t.perWeight(unit)})`,
+                  t.truckSell,
+                  "",
+                ] as string[]
+              ).map((heading, index) => (
+                <span key={index}>{heading}</span>
+              ))}
+            </div>
+            {rows.map((row, index) => {
+              const mines =
+                suppliers.find(({ id }) => id === row.supplierId)?.mines ?? [];
+              const rendered = compute(row, financial);
+              const problems =
+                state.issues?.filter(
+                  (issue) =>
+                    issue.row !== undefined &&
+                    submittedRows[issue.row] === row.localId,
+                ) ?? [];
+              const issueFor = (field: string) =>
+                problems.find((issue) => issue.field === field);
+              const issueId = (key: keyof typeof t.fields) =>
+                `${validationId}-${row.localId}-${key}`;
+              const feedback = (key: keyof typeof t.fields) => ({
+                "aria-invalid": Boolean(issueFor(key)),
+                "aria-describedby": issueFor(key) ? issueId(key) : undefined,
+              });
+              const name = (field: keyof typeof t.fields) =>
+                `${t.fields[field]} ${index + 1}`;
+              const field = (key: keyof typeof t.fields, child: ReactNode) => {
+                const issue = issueFor(key);
+                return (
+                  <div className="grid min-w-0 content-start gap-1">
+                    <span
+                      className={`text-sm font-medium ${key === "biltyNo" || key === "notes" ? "" : "xl:sr-only"}`}
                     >
-                      <option value="">{t.chooseMine}</option>
-                      {mines.map((mine) => (
-                        <option key={mine.id} value={mine.id}>
-                          {mine.code} · {mine.name}
-                        </option>
-                      ))}
-                    </select>,
-                  )}
-                  {input("vehicleNo", "text", 40)}
-                  {input("weight", "decimal")}
-                  {financial && input("purchaseRate", "decimal")}
-                  {input("sellRate", "decimal")}
-                </div>
-                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm tabular-nums">
-                  {financial && (
-                    <span>
-                      {t.buyAmount}{" "}
-                      <strong>
-                        {rendered
-                          ? formatCurrency(rendered.buyAmount, preferences)
-                          : "—"}
-                      </strong>
+                      {t.fields[key]}
+                      {key === "weight"
+                        ? ` (${unit})`
+                        : key === "purchaseRate" || key === "sellRate"
+                          ? ` (${t.perWeight(unit)})`
+                          : ""}
                     </span>
-                  )}
-                  <span>
-                    {t.sellAmount}{" "}
-                    <strong>
-                      {rendered
-                        ? formatCurrency(rendered.sellAmount, preferences)
-                        : "—"}
-                    </strong>
+                    {child}
+                    {issue && (
+                      <span id={issueId(key)} className="text-xs text-negative">
+                        {t.errors[issue.code]}
+                      </span>
+                    )}
+                  </div>
+                );
+              };
+              const input = (
+                key: keyof typeof t.fields,
+                mode: "text" | "decimal" = "text",
+                max = 64,
+              ) =>
+                field(
+                  key,
+                  <input
+                    className={fieldClass}
+                    value={row[key]}
+                    aria-label={name(key)}
+                    {...feedback(key)}
+                    inputMode={mode}
+                    maxLength={max}
+                    disabled={pending}
+                    onChange={(event) =>
+                      updateRow(row.localId, { [key]: event.target.value })
+                    }
+                  />,
+                );
+              const amount = (label: string, value?: string) => (
+                <div className="grid min-w-0 content-start gap-1">
+                  <span className="text-sm font-medium xl:sr-only">
+                    {label}
                   </span>
+                  <span className={amountClass}>
+                    {value ? formatCurrency(value, preferences) : "—"}
+                  </span>
+                </div>
+              );
+              return (
+                <fieldset
+                  key={row.localId}
+                  className="min-w-0 rounded-xl border border-border bg-background p-3 sm:p-4 xl:rounded-lg xl:p-2"
+                  disabled={pending}
+                >
+                  <legend className="px-2 text-sm font-semibold xl:text-xs xl:text-muted-foreground">
+                    {t.row(index + 1)}
+                  </legend>
+                  <div
+                    className={`grid grid-cols-2 gap-3 lg:grid-cols-4 xl:gap-1.5 ${lineClass(financial)}`}
+                  >
+                    {field(
+                      "customerId",
+                      <div className="flex min-w-0 gap-1.5">
+                        <select
+                          aria-label={name("customerId")}
+                          {...feedback("customerId")}
+                          className={fieldClass}
+                          value={row.customerId}
+                          onChange={(event) =>
+                            updateRow(row.localId, {
+                              customerId: event.target.value,
+                            })
+                          }
+                        >
+                          <option value="">{t.chooseCustomer}</option>
+                          {customers.map((party) => (
+                            <option key={party.id} value={party.id}>
+                              {party.name}
+                            </option>
+                          ))}
+                        </select>
+                        {managesParties && (
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="outline"
+                            className="xl:w-8"
+                            aria-label={t.addCustomer}
+                            onClick={() =>
+                              setQuick({
+                                kind: "customer",
+                                localId: row.localId,
+                              })
+                            }
+                          >
+                            <Plus size={17} />
+                          </Button>
+                        )}
+                      </div>,
+                    )}
+                    {field(
+                      "supplierId",
+                      <div className="flex min-w-0 gap-1.5">
+                        <select
+                          aria-label={name("supplierId")}
+                          {...feedback("supplierId")}
+                          className={fieldClass}
+                          value={row.supplierId}
+                          disabled={sameSupplier && index > 0}
+                          onChange={(event) =>
+                            changeSupplier(row.localId, event.target.value)
+                          }
+                        >
+                          <option value="">{t.chooseSupplier}</option>
+                          {suppliers.map((party) => (
+                            <option key={party.id} value={party.id}>
+                              {party.name}
+                            </option>
+                          ))}
+                        </select>
+                        {managesParties && (!sameSupplier || index === 0) && (
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="outline"
+                            className="xl:w-8"
+                            aria-label={t.addSupplier}
+                            onClick={() =>
+                              setQuick({
+                                kind: "supplier",
+                                localId: row.localId,
+                              })
+                            }
+                          >
+                            <Plus size={17} />
+                          </Button>
+                        )}
+                      </div>,
+                    )}
+                    {field(
+                      "mineId",
+                      <select
+                        aria-label={name("mineId")}
+                        {...feedback("mineId")}
+                        className={fieldClass}
+                        value={row.mineId}
+                        disabled={!row.supplierId || (sameMine && index > 0)}
+                        onChange={(event) =>
+                          updateRow(row.localId, { mineId: event.target.value })
+                        }
+                      >
+                        <option value="">{t.chooseMine}</option>
+                        {mines.map((mine) => (
+                          <option key={mine.id} value={mine.id}>
+                            {mine.code} · {mine.name}
+                          </option>
+                        ))}
+                      </select>,
+                    )}
+                    {input("vehicleNo", "text", 40)}
+                    {input("weight", "decimal")}
+                    {financial && input("purchaseRate", "decimal")}
+                    {financial && amount(t.truckBuy, rendered?.buyAmount)}
+                    {input("sellRate", "decimal")}
+                    {amount(t.truckSell, rendered?.sellAmount)}
+                    <div className="flex items-end gap-0.5 xl:items-start">
+                      <Button
+                        size="icon"
+                        type="button"
+                        variant="ghost"
+                        className="xl:w-7"
+                        disabled={rows.length >= 100}
+                        aria-label={t.duplicateRow(index + 1)}
+                        onClick={() => addRow(row)}
+                      >
+                        <Copy size={17} />
+                      </Button>
+                      <Button
+                        size="icon"
+                        type="button"
+                        variant="ghost"
+                        className="xl:w-7"
+                        disabled={rows.length === 1}
+                        aria-label={t.removeRow(index + 1)}
+                        onClick={() => {
+                          setRows((current) =>
+                            current.filter(
+                              (item) => item.localId !== row.localId,
+                            ),
+                          );
+                          setCount(String(rows.length - 1));
+                        }}
+                      >
+                        <X size={17} />
+                      </Button>
+                    </div>
+                  </div>
                   {financial && (
-                    <span>
+                    <p className="mt-2 text-sm tabular-nums xl:mt-1">
                       {t.profit}{" "}
                       <strong>
                         {rendered
                           ? formatCurrency(rendered.profit, preferences)
                           : "—"}
                       </strong>
-                    </span>
+                    </p>
                   )}
-                  <div className="ms-auto flex gap-1">
-                    <Button
-                      size="icon"
-                      type="button"
-                      variant="ghost"
-                      disabled={rows.length >= 100}
-                      aria-label={t.duplicateRow(index + 1)}
-                      onClick={() => addRow(row)}
-                    >
-                      <Copy size={17} />
-                    </Button>
-                    <Button
-                      size="icon"
-                      type="button"
-                      variant="ghost"
-                      disabled={rows.length === 1}
-                      aria-label={t.removeRow(index + 1)}
-                      onClick={() => {
-                        setRows((current) =>
-                          current.filter(
-                            (item) => item.localId !== row.localId,
-                          ),
-                        );
-                        setCount(String(rows.length - 1));
-                      }}
-                    >
-                      <X size={17} />
-                    </Button>
-                  </div>
-                </div>
-                <details
-                  className="mt-2 text-sm"
-                  open={
-                    Boolean(issueFor("biltyNo") || issueFor("notes")) ||
-                    undefined
-                  }
-                >
-                  <summary className="cursor-pointer font-medium text-primary">
-                    {t.details}
-                  </summary>
-                  <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                    {input("biltyNo", "text", 80)}
-                    {input("notes", "text", 1500)}
-                  </div>
-                </details>
-                {problems.some(({ code }) => code === "duplicateVehicle") && (
-                  <label className="mt-2 flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={row.confirmDuplicateVehicle}
-                      onChange={(event) =>
-                        updateRow(row.localId, {
-                          confirmDuplicateVehicle: event.target.checked,
-                        })
-                      }
-                    />
-                    {t.confirmDuplicateVehicle}
-                  </label>
-                )}
-                {problems.some(({ code }) => code === "creditLimit") && (
-                  <label className="mt-2 flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={row.confirmCreditLimit}
-                      onChange={(event) =>
-                        updateRow(row.localId, {
-                          confirmCreditLimit: event.target.checked,
-                        })
-                      }
-                    />
-                    {t.confirmCreditLimit}
-                  </label>
-                )}
-              </fieldset>
-            );
-          })}
+                  <details
+                    className="mt-1 text-sm"
+                    open={
+                      Boolean(issueFor("biltyNo") || issueFor("notes")) ||
+                      undefined
+                    }
+                  >
+                    <summary className="cursor-pointer font-medium text-primary">
+                      {t.details}
+                    </summary>
+                    <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                      {input("biltyNo", "text", 80)}
+                      {input("notes", "text", 1500)}
+                    </div>
+                  </details>
+                  {problems.some(({ code }) => code === "duplicateVehicle") && (
+                    <label className="mt-2 flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={row.confirmDuplicateVehicle}
+                        onChange={(event) =>
+                          updateRow(row.localId, {
+                            confirmDuplicateVehicle: event.target.checked,
+                          })
+                        }
+                      />
+                      {t.confirmDuplicateVehicle}
+                    </label>
+                  )}
+                  {problems.some(({ code }) => code === "creditLimit") && (
+                    <label className="mt-2 flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={row.confirmCreditLimit}
+                        onChange={(event) =>
+                          updateRow(row.localId, {
+                            confirmCreditLimit: event.target.checked,
+                          })
+                        }
+                      />
+                      {t.confirmCreditLimit}
+                    </label>
+                  )}
+                </fieldset>
+              );
+            })}
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-3 border-t border-border p-4 text-sm sm:p-5">
           <strong>{t.totals}</strong>

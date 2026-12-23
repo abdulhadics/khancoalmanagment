@@ -1,6 +1,4 @@
-import Link from "next/link";
-import { account } from "@/i18n/messages/account-en";
-import { orders } from "@/i18n/messages/orders-en";
+import { RowLink } from "./row-actions";
 
 export function PartyActions({
   kind,
@@ -12,31 +10,23 @@ export function PartyActions({
   active: boolean;
 }) {
   const customer = kind === "customer";
-  const segment = customer ? "customers" : "suppliers";
-  const payment = customer ? "receive" : "pay";
-  const form = customer ? "customer-receipt" : "supplier-payment";
   return (
     <>
-      <Link
-        className="hover:underline"
-        href={`/details/${segment}?partyId=${id}`}
-      >
-        {account.ledger}
-      </Link>
+      <RowLink
+        kind="view"
+        href={`/details/${customer ? "customers" : "suppliers"}?partyId=${id}`}
+      />
       {active && (
         <>
-          <Link
-            className="hover:underline"
-            href={`/account?${payment}=${id}#${form}`}
-          >
-            {customer ? account.receive : account.pay}
-          </Link>
-          <Link
-            className="whitespace-nowrap hover:underline"
-            href={`/orders?${kind}Id=${id}`}
-          >
-            {orders.newOrder}
-          </Link>
+          <RowLink
+            kind={customer ? "receive" : "pay"}
+            href={
+              customer
+                ? `/account?receive=${id}#customer-receipt`
+                : `/account?pay=${id}#supplier-payment`
+            }
+          />
+          <RowLink kind="order" href={`/orders?${kind}Id=${id}`} />
         </>
       )}
     </>

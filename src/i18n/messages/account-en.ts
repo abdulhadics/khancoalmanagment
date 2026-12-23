@@ -64,8 +64,20 @@ export const account = {
   status: "Status",
   code: "Code",
   search: "Search",
-  filters: "Apply filters",
-  reset: "Reset",
+  filters: "Search",
+  reset: "Show all",
+  editVoucher: "Edit voucher",
+  editReceipt: "Correct a receipt",
+  editPayment: "Correct a payment",
+  editHelp:
+    "Change what is wrong and save. The old voucher is deleted and the corrected one gets a new voucher number.",
+  corrected:
+    "Correction saved. The wrong voucher was deleted and the corrected one is in the list below.",
+  notEditable:
+    "This voucher cannot be edited, because it was already deleted or the cheque is with the bank.",
+  saveCorrection: "Save correction",
+  backToAccount: "Back to Account",
+  orderNote: (orderNo: string) => `Payment for ${orderNo}`,
   all: "All",
   from: "From",
   to: "To",
@@ -110,7 +122,8 @@ export const account = {
     advance: "The amount exceeds the outstanding balance.",
     closed: "This accounting period is locked.",
     missing: "This voucher could not be found.",
-    transition: "The cheque cannot move to this state.",
+    transition:
+      "This cheque is already with the bank, so its status cannot change this way.",
     reversed: "This voucher has already been reversed.",
     conflict:
       "This submission has already been used. Reload to start a new operation.",

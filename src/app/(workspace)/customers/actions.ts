@@ -27,7 +27,7 @@ const limits = {
   name: 160,
   industry: 120,
   contactPerson: 120,
-  phone: 12,
+  phone: 40,
   email: 254,
   city: 120,
   address: 500,

@@ -103,7 +103,7 @@ async function readRecentTransactions(
     FROM payments AS voucher
     LEFT JOIN customers AS customer ON customer.id = voucher.customer_id
     LEFT JOIN suppliers AS supplier ON supplier.id = voucher.supplier_id
-    WHERE ${Prisma.join(conditions, " AND ")}
+    WHERE voucher.status <> 'VOIDED' AND ${Prisma.join(conditions, " AND ")}
     ORDER BY voucher.business_date DESC, voucher.ordinal DESC
     LIMIT ${activityLimit}
   `;

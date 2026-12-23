@@ -2,8 +2,10 @@ import {
   Building2,
   ChartNoAxesCombined,
   Files,
+  HandCoins,
   LayoutDashboard,
   Settings,
+  ShoppingCart,
   Truck,
   UsersRound,
   Wallet,
@@ -28,13 +30,14 @@ const { nav } = messages;
 export const primaryMenu: MenuItem[] = [
   { href: "/", label: nav.dashboard, icon: LayoutDashboard },
   { href: "/orders", label: nav.orderEntry, icon: Truck },
+  { href: "/details/buy", label: nav.purchaseDetails, icon: ShoppingCart },
+  { href: "/details/sell", label: nav.supplyDetails, icon: HandCoins },
   {
     label: nav.details,
     icon: Files,
     children: [
       { href: "/details/sales", label: nav.salesDetails },
-      { href: "/details/sell", label: nav.supplyDetails },
-      { href: "/details/buy", label: nav.purchaseDetails },
+      { href: "/details/buy", label: nav.purchaseLedger },
       { href: "/details/customers", label: nav.customerDetails },
       { href: "/details/suppliers", label: nav.supplierDetails },
     ],
@@ -47,6 +50,7 @@ export const primaryMenu: MenuItem[] = [
     icon: ChartNoAxesCombined,
     children: [
       { href: "/reports/sales", label: nav.salesReport },
+      { href: "/reports/purchases", label: nav.purchaseReport },
       { href: "/reports/customers", label: nav.customersReport },
       { href: "/reports/customer", label: nav.singleCustomerReport },
       { href: "/reports/suppliers", label: nav.suppliersReport },

@@ -13,7 +13,10 @@ import {
   fingerprintCommand,
   runIdempotentCommand,
 } from "../repositories/idempotency";
-import { lockOpenBusinessMonths, PeriodLockedError } from "../repositories/periods";
+import {
+  lockOpenBusinessMonths,
+  PeriodLockedError,
+} from "../repositories/periods";
 
 export type ExpenseErrorCode =
   | "invalid"
@@ -249,7 +252,10 @@ export async function voidExpense(
   requirePermission(actor, "expenses.void");
   const parsed = voidExpenseInput.safeParse(raw);
   if (!parsed.success) {
-    throw new ExpenseCommandError("invalid", String(parsed.error.issues[0]?.path[0] ?? ""));
+    throw new ExpenseCommandError(
+      "invalid",
+      String(parsed.error.issues[0]?.path[0] ?? ""),
+    );
   }
   const input = parsed.data;
 
@@ -266,10 +272,17 @@ export async function voidExpense(
       async (tx) => {
         const expense = await tx.expense.findUnique({
           where: { id: input.expenseId },
-          select: { id: true, businessDate: true, voidedAt: true, amount: true, category: true },
+          select: {
+            id: true,
+            businessDate: true,
+            voidedAt: true,
+            amount: true,
+            category: true,
+          },
         });
         if (!expense) throw new ExpenseCommandError("missing", "expenseId");
-        if (expense.voidedAt) throw new ExpenseCommandError("alreadyVoided", "expenseId");
+        if (expense.voidedAt)
+          throw new ExpenseCommandError("alreadyVoided", "expenseId");
 
         await lockOpenBusinessMonths(tx, [expense.businessDate]);
         await tx.expense.update({

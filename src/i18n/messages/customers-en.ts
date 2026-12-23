@@ -18,7 +18,7 @@ export const customersMessages = {
   industry: "Industry",
   contact: "Contact person",
   phone: "Phone",
-  phoneHint: "For example, 0300-1234567.",
+  phoneHint: "Mobile or landline. You can leave this blank.",
   email: "Email address",
   city: "City",
   address: "Address",
@@ -34,15 +34,14 @@ export const customersMessages = {
   all: "All statuses",
   inactiveHint:
     "Inactive customers stay in reports and are unavailable for new dispatches.",
-  openingBalance: "Opening receivable",
-  openingDate: "Effective date",
-  openingHint:
-    "Enter the amount the customer already owed on the effective date.",
+  openingBalance: "Old balance (customer already owes you)",
+  openingDate: "Old balance date",
+  openingHint: "Leave blank if the customer owes you nothing from before.",
   search: "Search customers",
   searchPlaceholder: "Name, code, city, or contact",
   directorySearchPlaceholder: "Customer name or code",
-  apply: "Apply filters",
-  clear: "Clear filters",
+  apply: "Search",
+  clear: "Show all",
   customersFound: (count: number) =>
     `${count} ${count === 1 ? "customer" : "customers"}`,
   activeCount: "Active customers",
@@ -63,7 +62,7 @@ export const customersMessages = {
   fieldInvalid: "Check this value and try again.",
   fieldErrors: {
     name: "Enter the customer’s name.",
-    phone: "Enter a Pakistan mobile number such as 0300-1234567.",
+    phone: "Use only numbers, spaces, + and -.",
     email: "Enter a valid email address.",
     creditLimit: "Enter a non-negative amount with up to two decimal places.",
     openingAmount: "Enter a positive amount with up to two decimal places.",
@@ -75,10 +74,9 @@ export const customersMessages = {
     missing: "This customer could not be found.",
     stale:
       "This customer was updated in another session. Reload the page before saving again.",
-    openingExists:
-      "An opening receivable has already been posted for this customer.",
+    openingExists: "The old balance is already saved for this customer.",
     locked:
-      "The effective date is in a locked accounting period. Choose an open date or ask the Owner to unlock the period.",
+      "The old balance date is in a locked accounting period. Choose an open date or ask the Owner to unlock the period.",
     conflict:
       "This submission has already been used. Reload the page before making another change.",
     save: "The customer could not be saved. Try again.",

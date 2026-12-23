@@ -15,10 +15,12 @@ import {
   RecordDeleteError,
   type DeletableRecord,
 } from "@/server/parties/delete";
+import { PeriodLockedError } from "@/server/repositories/periods";
 
 async function remove(
   kind: DeletableRecord,
   id: string,
+  withEntries = false,
 ): Promise<DeleteResult> {
   await assertActionOrigin();
   const actor = await requireActor();
@@ -29,26 +31,30 @@ async function remove(
       await getRequestContext(),
       kind,
       id,
+      { withEntries: withEntries === true },
     );
     return {};
   } catch (error) {
-    if (error instanceof RecordDeleteError) return { error: error.code };
+    if (error instanceof RecordDeleteError)
+      return { error: error.code, entries: error.entries };
+    if (error instanceof PeriodLockedError) return { error: "closed" };
     if (error instanceof PermissionDenied) return { error: "denied" };
+    console.error("Delete failed:", error);
     return { error: "save" };
   }
 }
 
-export async function deleteCustomerAction(id: string) {
-  const result = await remove("customer", id);
+export async function deleteCustomerAction(id: string, withEntries?: boolean) {
+  const result = await remove("customer", id, withEntries);
   if (result.error) return result;
-  revalidatePath("/customers");
+  revalidatePath("/", "layout");
   redirect("/customers");
 }
 
-export async function deleteSupplierAction(id: string) {
-  const result = await remove("supplier", id);
+export async function deleteSupplierAction(id: string, withEntries?: boolean) {
+  const result = await remove("supplier", id, withEntries);
   if (result.error) return result;
-  revalidatePath("/suppliers");
+  revalidatePath("/", "layout");
   redirect("/suppliers");
 }
 

@@ -19,13 +19,21 @@ describe("decimal boundaries", () => {
     "NaN",
     "Infinity",
     "1e3",
-    "1,250.01",
+    "12,50.01",
+    "1,25",
+    ",500",
     " 1.00",
     "42.",
     "1\n",
     "0".repeat(65),
   ])("rejects unsupported decimal input %j", (value) => {
     expect(() => parseMoney(value)).toThrow(/decimal string/);
+  });
+
+  it("reads amounts written with thousands separators", () => {
+    expect(parseMoney("1,250.01").toFixed(2)).toBe("1250.01");
+    expect(parseMoney("1,00,000").toFixed(2)).toBe("100000.00");
+    expect(parseRate("28,500").toFixed(2)).toBe("28500.00");
   });
 
   it("rejects excess scale and amounts outside the database range", () => {

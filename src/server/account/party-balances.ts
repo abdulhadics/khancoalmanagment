@@ -4,6 +4,7 @@ import {
   partyBalancesQuery,
   partyLedgerRollupQuery,
 } from "../repositories/party-ledger-rollups";
+import { listedParty } from "../parties/deleted";
 import type {
   AccountParty,
   AccountPartyFilters,
@@ -59,7 +60,7 @@ function partyPageQuery(
         COALESCE(rollup.balance, 0) AS balance
       FROM ${accountPartyTable(party)} AS party
       LEFT JOIN balances AS rollup ON ${column} = party.id
-      WHERE true ${state} ${search}
+      WHERE ${listedParty(party, Prisma.sql`party`)} ${state} ${search}
     ), page_count AS (
       SELECT count(*) AS "matchedCount",
         greatest(1, (count(*) + ${accountPageSize - 1}) / ${accountPageSize}) AS "lastPage"

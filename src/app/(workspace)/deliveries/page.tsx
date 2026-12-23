@@ -1,9 +1,12 @@
+import { notFound } from "next/navigation";
+import { FilterHint } from "@/components/workspace/filter-hint";
+import { filterText } from "@/i18n/messages/filters-en";
 import { CheckCircle2, Clock, Filter, Scale } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ConfirmDelete } from "@/components/workspace/confirm-delete";
 import { todayBusinessDate } from "@/domain/business-date";
-import { can, requirePermission } from "@/domain/permissions";
+import { can } from "@/domain/permissions";
 import { deliveries as t } from "@/i18n/messages/deliveries-en";
 import { requireActor } from "@/server/auth/request-context";
 import { getDatabase } from "@/server/db/client";
@@ -24,7 +27,7 @@ export default async function DeliveriesPage({
   searchParams: Promise<Query>;
 }) {
   const [actor, query] = await Promise.all([requireActor(), searchParams]);
-  requirePermission(actor, "deliveries.view");
+  if (!can(actor.roleCode, "deliveries.view")) notFound();
 
   const database = getDatabase();
   const today = todayBusinessDate();
@@ -130,19 +133,20 @@ export default async function DeliveriesPage({
         <div className="flex gap-2">
           <Button type="submit" variant="outline" className="flex items-center gap-1.5">
             <Filter size={15} />
-            <span>Apply</span>
+            <span>{filterText.apply}</span>
           </Button>
           {(filters.customerId || (filters.status && filters.status !== "pending")) && (
             <Button asChild variant="outline">
-              <Link href="/deliveries">Reset</Link>
+              <Link href="/deliveries">{filterText.clear}</Link>
             </Button>
           )}
         </div>
+        <FilterHint />
       </form>
 
       {/* Deliveries Table */}
       <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto pin-actions">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border bg-muted/40 text-xs font-semibold text-muted-foreground">
               <tr>
@@ -206,7 +210,7 @@ export default async function DeliveriesPage({
                     </td>
                     {canManage && (
                       <td className="whitespace-nowrap p-3.5 text-right">
-                        <div className="flex justify-end gap-2">
+                        <div className="flex w-48 flex-wrap justify-end gap-2">
                           {!row.isComplete && (
                             <PickupForm
                               deliveryRecordId={row.id}

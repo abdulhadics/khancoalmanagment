@@ -1,10 +1,13 @@
 import { z } from "zod";
 import { parseBusinessDate, todayBusinessDate } from "@/domain/business-date";
 import { parseMoney } from "@/domain/money";
+import { isPhone, normalizePhone, phoneLength } from "@/domain/phone";
+import { pageSizes, readPageSize } from "@/domain/page-size";
 import { can, requirePermission } from "@/domain/permissions";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { requireLivePermission } from "./auth/live-principal";
 import type { SessionActor } from "./auth/session";
+import { isDeletedParty, listedParty } from "./parties/deleted";
 import { appendAuditEvent } from "./repositories/audit-log";
 import {
   fingerprintCommand,
@@ -39,9 +42,7 @@ const fieldsSchema = z.object({
   name: z.string().trim().min(1).max(160),
   industry: optionalText(120),
   contactPerson: optionalText(120),
-  phone: optionalText(12).refine(
-    (phone) => !phone || /^03\d{2}-?\d{7}$/.test(phone),
-  ),
+  phone: optionalText(phoneLength).refine(isPhone),
   email: optionalText(254).refine(
     (email) => !email || z.email().safeParse(email).success,
   ),
@@ -86,13 +87,12 @@ function readMoney(text: string, field: string, allowZero: boolean) {
 }
 
 function customerData(fields: z.infer<typeof fieldsSchema>) {
-  const phone = fields.phone.replace("-", "");
   return {
     name: fields.name,
     nameKey: Array.from(fields.name.toLowerCase()).slice(0, 160).join(""),
     industry: fields.industry || null,
     contactPerson: fields.contactPerson || null,
-    phone: phone ? `${phone.slice(0, 4)}-${phone.slice(4)}` : null,
+    phone: normalizePhone(fields.phone),
     email: fields.email.toLowerCase() || null,
     city: fields.city || null,
     address: fields.address || null,
@@ -251,7 +251,11 @@ export async function updateCustomer(
           updatedAt: true,
         },
       });
-      if (!current) throw new CustomerError("missing");
+      if (
+        !current ||
+        (!current.isActive && (await isDeletedParty(tx, "customer", id)))
+      )
+        throw new CustomerError("missing");
       if (current.updatedAt.getTime() !== new Date(updatedAt).getTime())
         throw new CustomerError("stale");
 
@@ -328,6 +332,8 @@ export async function readCustomer(
     },
   });
   if (!customer) return null;
+  if (!customer.isActive && (await isDeletedParty(database, "customer", id)))
+    return null;
   const opening = await database.ledgerEntry.findFirst({
     where: { customerId: id, kind: "CUSTOMER_OPENING", reversesId: null },
     select: { amount: true, businessDate: true },
@@ -351,6 +357,7 @@ export type CustomerFilters = {
   q: string;
   status: "all" | "active" | "inactive";
   page: number;
+  pageSize?: number;
 };
 
 export function readCustomerFilters(
@@ -362,6 +369,7 @@ export function readCustomerFilters(
     q: scalar(query.q).trim().slice(0, 120),
     status: status === "active" || status === "inactive" ? status : "all",
     page: Number.isSafeInteger(page) && page > 0 ? page : 1,
+    pageSize: readPageSize(scalar(query.pageSize)),
   };
 }
 
@@ -375,7 +383,6 @@ type FullDirectoryEntry = DirectoryEntry & {
   creditLimit: string | null;
 };
 
-const pageSize = 8;
 const emptyActivity = {
   trucks: 0,
   weight: "0",
@@ -392,6 +399,7 @@ export async function listCustomers(
   requirePermission(actor, "parties.view");
   const manager = can(actor.roleCode, "parties.manage");
   const status = manager ? filters.status : "active";
+  const pageSize = filters.pageSize ?? pageSizes[0];
   const q = filters.q.toLowerCase();
   const contactSearch = manager
     ? Prisma.sql`
@@ -404,7 +412,8 @@ export async function listCustomers(
 
   const matches = Prisma.sql`
     FROM customers AS customer
-    WHERE (${status} = 'all' OR customer.is_active = (${status} = 'active'))
+    WHERE ${listedParty("customer", Prisma.sql`customer`)}
+      AND (${status} = 'all' OR customer.is_active = (${status} = 'active'))
       AND (${q} = '' OR strpos(customer.name_key, ${q}) > 0 OR strpos(lower(customer.code), ${q}) > 0 ${contactSearch})
   `;
 
@@ -419,7 +428,7 @@ export async function listCustomers(
       const lastPage = Math.max(1, Math.ceil(matchedCount / pageSize));
       const page = Math.min(filters.page, lastPage);
       const pagination = Prisma.sql`ORDER BY customer.name_key, customer.id LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`;
-      const paging = { page, lastPage, matchedCount, status };
+      const paging = { page, pageSize, lastPage, matchedCount, status };
       if (!manager) {
         const rows = await tx.$queryRaw<DirectoryEntry[]>(Prisma.sql`
         SELECT customer.id, customer.code, customer.name ${matches} ${pagination}

@@ -121,7 +121,7 @@
 .totalValue,
 .indicatorValue {
   overflow-wrap: anywhere;
-  font-size: clamp(1.25rem, 2.5vw, 1.7rem);
+  font-size: clamp(1.05rem, 1.45vw, 1.7rem);
   font-weight: 720;
   line-height: 1.2;
   letter-spacing: -0.027em;
@@ -222,7 +222,7 @@
 
 .balanceList dd {
   overflow-wrap: anywhere;
-  font-size: 1.25rem;
+  font-size: clamp(0.95rem, 1.35vw, 1.25rem);
   font-variant-numeric: tabular-nums;
   font-weight: 680;
 }

@@ -1,3 +1,10 @@
+import {
+  RowActions,
+  RowLink,
+  RowPreview,
+} from "@/components/workspace/row-actions";
+import { MoreFilters } from "@/components/workspace/more-filters";
+import { FilterHint } from "@/components/workspace/filter-hint";
 import { partyDispatchSlips } from "@/i18n/messages/dispatch-print-en";
 import { ListPager } from "@/components/workspace/list-pager";
 import {
@@ -10,8 +17,10 @@ import { FileDown, Printer, Search } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { PreviewLink } from "@/components/workspace/preview-link";
-import { ReportPeriodFields } from "@/components/workspace/report-period-fields";
+import {
+  ReportDateFields,
+  ReportMonthFields,
+} from "@/components/workspace/report-period-fields";
 import { parseBusinessDate } from "@/domain/business-date";
 import { formatDocumentDate } from "@/domain/document-format";
 import { formatCurrency, formatDecimal } from "@/domain/number-display";
@@ -131,41 +140,44 @@ function FilterBar({
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 2xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(9rem,1.4fr)_6rem]">
-        <ReportPeriodFields prefix="ledger" fields={filters} />
-        <div className="grid min-w-0 gap-1.5">
-          <label htmlFor="ledger-sort" className="text-sm font-semibold">
-            {t.sort}
-          </label>
-          <select
-            id="ledger-sort"
-            name="sort"
-            defaultValue={filters.sort}
-            className={fieldClass}
-          >
-            {Object.entries(t.sorts).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="grid min-w-0 gap-1.5">
-          <label htmlFor="ledger-page-size" className="text-sm font-semibold">
-            {t.pageSize}
-          </label>
-          <select
-            id="ledger-page-size"
-            name="pageSize"
-            defaultValue={filters.pageSize}
-            className={fieldClass}
-          >
-            {ledgerPageSizes.map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
-        </div>
+        <ReportDateFields prefix="ledger" fields={filters} />
+        <MoreFilters open={Boolean(filters.year || filters.month)}>
+          <ReportMonthFields prefix="ledger" fields={filters} />
+          <div className="grid min-w-0 gap-1.5">
+            <label htmlFor="ledger-sort" className="text-sm font-semibold">
+              {t.sort}
+            </label>
+            <select
+              id="ledger-sort"
+              name="sort"
+              defaultValue={filters.sort}
+              className={fieldClass}
+            >
+              {Object.entries(t.sorts).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid min-w-0 gap-1.5">
+            <label htmlFor="ledger-page-size" className="text-sm font-semibold">
+              {t.pageSize}
+            </label>
+            <select
+              id="ledger-page-size"
+              name="pageSize"
+              defaultValue={filters.pageSize}
+              className={fieldClass}
+            >
+              {ledgerPageSizes.map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+          </div>
+        </MoreFilters>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit">{t.apply}</Button>
@@ -180,6 +192,7 @@ function FilterBar({
             {t.reset}
           </Link>
         </Button>
+        <FilterHint />
       </div>
     </form>
   );
@@ -272,26 +285,23 @@ function LedgerTable({
   kind,
   showActions,
   showDispatchSlip,
+  edits,
 }: {
   selectable: boolean;
   ledger: Ledger;
   kind: LedgerParty;
   showActions: boolean;
   showDispatchSlip: boolean;
+  edits: { orders: boolean; deletes: boolean };
 }) {
   const { rows, preferences } = ledger;
   const labels = t.parties[kind];
   const money = (value: string) => formatCurrency(value, preferences);
   const unit = t.units[preferences.weightUnit];
   const headers = [
-    t.date,
-    t.reference,
-    t.type,
-    labels.label,
-    t.vehicleBank,
-    t.mineReference,
-    t.weight(unit),
-    t.rate(unit),
+    `${t.date} / ${t.reference}`,
+    `${t.vehicleBank} / ${t.mineReference}`,
+    `${t.weight(unit)} / ${t.rate(unit)}`,
     labels.debit,
     labels.credit,
     t.balance,
@@ -302,9 +312,9 @@ function LedgerTable({
       role="region"
       aria-label={labels.title}
       tabIndex={0}
-      className="overflow-x-auto rounded-[var(--radius)] border border-border bg-card"
+      className="overflow-x-auto pin-actions rounded-[var(--radius)] border border-border bg-card"
     >
-      <table className="w-full min-w-[67rem] text-start text-sm">
+      <table className="w-full text-start text-sm">
         <caption className="sr-only">{labels.title}</caption>
         <thead className="border-b border-border bg-muted/55 text-muted-foreground">
           <tr>
@@ -317,7 +327,7 @@ function LedgerTable({
               <th
                 key={label}
                 scope="col"
-                className={`px-3 py-3 font-semibold whitespace-nowrap ${index >= 6 && index <= 10 ? "text-end" : "text-start"}`}
+                className={`px-3 py-3 font-semibold ${index >= 2 && index <= 5 ? "text-end" : "text-start"}`}
               >
                 {label}
               </th>
@@ -335,42 +345,46 @@ function LedgerTable({
                   />
                 </td>
               )}
-              <td className="px-3 py-3 whitespace-nowrap tabular-nums">
-                <time dateTime={row.businessDate}>
-                  {formatDocumentDate(
-                    parseBusinessDate(row.businessDate),
-                    preferences.dateFormat,
-                  )}
-                </time>
-              </td>
               <th
                 scope="row"
                 className="px-3 py-3 text-start font-semibold whitespace-nowrap"
               >
                 {row.refNo ?? t.emptyCell}
-              </th>
-              <td className="px-3 py-3 whitespace-nowrap">
-                {row.paymentMethod === "ADJUSTMENT"
-                  ? t.activity.CUSTOMER_ADJUSTMENT
-                  : t.activity[row.kind]}
+                <time
+                  dateTime={row.businessDate}
+                  className="block font-normal text-muted-foreground"
+                >
+                  {formatDocumentDate(
+                    parseBusinessDate(row.businessDate),
+                    preferences.dateFormat,
+                  )}
+                </time>
+                <span className="block font-normal">
+                  {row.paymentMethod === "ADJUSTMENT"
+                    ? t.activity.CUSTOMER_ADJUSTMENT
+                    : t.activity[row.kind]}
+                </span>
                 {row.isReversal && (
                   <p className="text-xs text-warning">{t.reversal}</p>
                 )}
-              </td>
-              <td className="min-w-32 px-3 py-3 [overflow-wrap:anywhere]">
-                {row.partyName}
-              </td>
-              <td className="px-3 py-3">{row.vehicleOrBank ?? t.emptyCell}</td>
+              </th>
               <td className="px-3 py-3">
-                {row.mineOrReference ?? t.emptyCell}
+                {row.vehicleOrBank ?? t.emptyCell}
+                {row.mineOrReference && (
+                  <span className="block text-muted-foreground">
+                    {row.mineOrReference}
+                  </span>
+                )}
               </td>
               <td className={numberCell}>
                 {row.weight === null
                   ? t.emptyCell
                   : formatDecimal(row.weight, 3, preferences.numberFormat)}
-              </td>
-              <td className={numberCell}>
-                {row.rate === null ? t.emptyCell : money(row.rate)}
+                {row.rate !== null && (
+                  <span className="block text-muted-foreground">
+                    {money(row.rate)}
+                  </span>
+                )}
               </td>
               <td className={numberCell}>{money(row.debit)}</td>
               <td className={numberCell}>{money(row.credit)}</td>
@@ -378,25 +392,43 @@ function LedgerTable({
                 {money(row.balance)}
               </td>
               {showActions && (
-                <td className="px-3 py-3 text-end">
-                  {showDispatchSlip && row.canPrintOrder && row.orderId && (
-                    <PreviewLink
-                      className="font-semibold text-primary hover:underline"
-                      href={`/orders/${row.orderId}/slip?party=${kind}`}
-                      title={`${partyDispatchSlips[kind].title} ${row.refNo ?? ""}`}
-                    >
-                      {partyDispatchSlips[kind].title}
-                    </PreviewLink>
-                  )}
-                  {row.paymentId && (
-                    <PreviewLink
-                      className="font-semibold text-primary hover:underline"
-                      href={`/account/vouchers/${row.paymentId}`}
-                      title={`${t.voucher} ${row.refNo ?? ""}`}
-                    >
-                      {t.voucher}
-                    </PreviewLink>
-                  )}
+                <td className="px-3 py-3">
+                  <RowActions>
+                    {showDispatchSlip && row.canPrintOrder && row.orderId && (
+                      <RowPreview
+                        href={`/orders/${row.orderId}/slip?party=${kind}`}
+                        title={`${partyDispatchSlips[kind].title} ${row.refNo ?? ""}`}
+                      />
+                    )}
+                    {row.paymentId && (
+                      <RowPreview
+                        href={`/account/vouchers/${row.paymentId}`}
+                        title={`${t.voucher} ${row.refNo ?? ""}`}
+                      />
+                    )}
+                    {!row.isReversal && row.canPrintOrder && row.orderId && (
+                      <>
+                        {edits.orders && (
+                          <RowLink
+                            kind="edit"
+                            href={`/orders/${row.orderId}/edit`}
+                          />
+                        )}
+                        {edits.deletes && (
+                          <RowLink
+                            kind="delete"
+                            href={`/orders/${row.orderId}/edit?void=1`}
+                          />
+                        )}
+                      </>
+                    )}
+                    {!row.isReversal && row.paymentId && edits.deletes && (
+                      <RowLink
+                        kind="edit"
+                        href={`/account/vouchers/${row.paymentId}/edit`}
+                      />
+                    )}
+                  </RowActions>
                 </td>
               )}
             </tr>
@@ -527,6 +559,10 @@ export async function PartyLedgerView({
                 kind={kind}
                 showActions={can(actor.roleCode, "details.view")}
                 showDispatchSlip={!report}
+                edits={{
+                  orders: !report && can(actor.roleCode, "orders.post"),
+                  deletes: !report && can(actor.roleCode, "orders.void"),
+                }}
               />
             ) : (
               <p className="rounded-[var(--radius)] border border-border bg-card p-5 text-muted-foreground">

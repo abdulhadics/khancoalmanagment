@@ -116,7 +116,10 @@ export type SalesDetailsRow = {
   businessDate: string;
   customer: string;
   supplier: string;
+  customerId: string;
+  supplierId: string;
   mine: string;
+  mineName: string;
   vehicleNo: string;
   biltyNo: string | null;
   weight: string;
@@ -187,7 +190,8 @@ async function querySalesDetails(
   const rows = await tx.$queryRaw<SalesDetailsRow[]>`
     SELECT o.id, o.order_no AS "orderNo",
       to_char(o.business_date, 'YYYY-MM-DD') AS "businessDate",
-      c.name AS customer, s.name AS supplier, m.code AS mine,
+      c.name AS customer, s.name AS supplier, m.code AS mine, m.name AS "mineName",
+      o.customer_id AS "customerId", o.supplier_id AS "supplierId",
       o.vehicle_no AS "vehicleNo", o.bilty_no AS "biltyNo",
       revision.weight::text AS weight,
       revision.purchase_rate::text AS "purchaseRate",

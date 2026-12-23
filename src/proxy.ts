@@ -14,10 +14,7 @@ export function proxy(request: NextRequest) {
   const deployed = isProductionDeployment();
   const framed =
     request.method === "GET" &&
-    allowsPreviewFrame(
-      request.nextUrl.pathname,
-      request.nextUrl.searchParams,
-    );
+    allowsPreviewFrame(request.nextUrl.pathname, request.nextUrl.searchParams);
   const policy = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,

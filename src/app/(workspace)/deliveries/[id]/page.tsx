@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { ConfirmDelete } from "@/components/workspace/confirm-delete";
 import { todayBusinessDate } from "@/domain/business-date";
-import { can, requirePermission } from "@/domain/permissions";
+import { can } from "@/domain/permissions";
 import { deliveries as t } from "@/i18n/messages/deliveries-en";
 import { requireActor } from "@/server/auth/request-context";
 import { getDatabase } from "@/server/db/client";
@@ -18,7 +18,7 @@ export default async function DeliveryDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const [actor, { id }] = await Promise.all([requireActor(), params]);
-  requirePermission(actor, "deliveries.view");
+  if (!can(actor.roleCode, "deliveries.view")) notFound();
 
   const database = getDatabase();
   const today = todayBusinessDate();
@@ -79,7 +79,7 @@ export default async function DeliveryDetailPage({
 
       {/* Pickups Table */}
       <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto pin-actions">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border bg-muted/40 text-xs font-semibold text-muted-foreground">
               <tr>

@@ -1,3 +1,5 @@
+import { MoreFilters } from "@/components/workspace/more-filters";
+import { FilterHint } from "@/components/workspace/filter-hint";
 import {
   SalesSelection,
   SalesExportLink,
@@ -74,27 +76,6 @@ function Filters({
       action="/reports/sales"
       className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
     >
-      <Field label={common.year}>
-        <input
-          type="number"
-          min="1000"
-          max="9999"
-          name="year"
-          className={input}
-          defaultValue={value("year")}
-          placeholder={common.allYears}
-        />
-      </Field>
-      <Field label={common.month}>
-        <select name="month" className={input} defaultValue={value("month")}>
-          <option value="">{common.allMonths}</option>
-          {common.months.map((month, index) => (
-            <option key={month} value={index + 1}>
-              {month}
-            </option>
-          ))}
-        </select>
-      </Field>
       <Field label={common.from}>
         <input
           type="date"
@@ -126,24 +107,48 @@ function Filters({
           ))}
         </select>
       </Field>
-      <Field label={common.pageSize}>
-        <select
-          name="pageSize"
-          className={input}
-          defaultValue={filters.pageSize}
-        >
-          {salesPageSizes.map((size) => (
-            <option key={size} value={size}>
-              {size}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <MoreFilters open={Boolean(value("month") || value("year"))}>
+        <Field label={common.month}>
+          <select name="month" className={input} defaultValue={value("month")}>
+            <option value="">{common.allMonths}</option>
+            {common.months.map((month, index) => (
+              <option key={month} value={index + 1}>
+                {month}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={common.year}>
+          <input
+            type="number"
+            min="1000"
+            max="9999"
+            name="year"
+            className={input}
+            defaultValue={value("year")}
+            placeholder={common.allYears}
+          />
+        </Field>
+        <Field label={common.pageSize}>
+          <select
+            name="pageSize"
+            className={input}
+            defaultValue={filters.pageSize}
+          >
+            {salesPageSizes.map((size) => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </MoreFilters>
       <div className="flex flex-wrap gap-2 sm:col-span-2 xl:col-span-4">
         <Button type="submit">{common.filter}</Button>
         <Button asChild variant="ghost">
           <Link href="/reports/sales">{common.clear}</Link>
         </Button>
+        <FilterHint />
       </div>
     </form>
   );

@@ -1,6 +1,10 @@
+import {
+  RowActions,
+  RowLink,
+  RowPreview,
+} from "@/components/workspace/row-actions";
 import { ListPager } from "@/components/workspace/list-pager";
 import { randomUUID } from "node:crypto";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { PreviewLink } from "@/components/workspace/preview-link";
@@ -92,13 +96,10 @@ export default async function OrderEntryPage({
   const price = (amount?: string) =>
     amount === undefined ? "—" : formatCurrency(amount, preferences);
   const headers = [
-    t.orderNo,
+    `${t.orderNo} / ${t.status}`,
     t.fields.customerId,
-    t.fields.supplierId,
-    t.fields.mineId,
-    t.fields.vehicleNo,
-    `${t.fields.weight} (${unit})`,
-    t.status,
+    `${t.fields.supplierId} / ${t.fields.mineId}`,
+    `${t.fields.vehicleNo} / ${t.fields.weight} (${unit})`,
     ...(financial ? [t.buyAmount] : []),
     t.sellAmount,
     ...(financial ? [t.profit] : []),
@@ -184,7 +185,7 @@ export default async function OrderEntryPage({
             role="region"
             aria-label={t.dateHeading}
             tabIndex={0}
-            className="overflow-x-auto"
+            className="overflow-x-auto pin-actions"
           >
             <table className="w-full text-sm">
               <thead className="bg-muted">
@@ -193,7 +194,7 @@ export default async function OrderEntryPage({
                     <th
                       key={label}
                       scope="col"
-                      className="whitespace-nowrap px-3 py-3 text-start font-semibold"
+                      className="px-3 py-3 text-start font-semibold"
                     >
                       {label}
                     </th>
@@ -211,25 +212,27 @@ export default async function OrderEntryPage({
                       className="whitespace-nowrap px-3 py-3 text-start font-semibold"
                     >
                       {row.orderNo}
-                    </th>
-                    <td className="px-3 py-3">{row.customer}</td>
-                    <td className="px-3 py-3">{row.supplier}</td>
-                    <td className="px-3 py-3">{row.mine}</td>
-                    <td className="whitespace-nowrap px-3 py-3">
-                      {row.vehicleNo}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3 tabular-nums">
-                      {formatDecimal(row.weight, 3, preferences.numberFormat)}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3">
                       <span
-                        className={
+                        className={`block font-normal ${
                           row.status === "PENDING_PRICING"
                             ? "text-warning"
                             : "text-positive"
-                        }
+                        }`}
                       >
                         {t.statuses[row.status]}
+                      </span>
+                    </th>
+                    <td className="px-3 py-3">{row.customer}</td>
+                    <td className="px-3 py-3">
+                      {row.supplier}
+                      <span className="block text-muted-foreground">
+                        {row.mine}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3">
+                      {row.vehicleNo}
+                      <span className="block text-muted-foreground tabular-nums">
+                        {formatDecimal(row.weight, 3, preferences.numberFormat)}
                       </span>
                     </td>
                     {financial && (
@@ -246,28 +249,25 @@ export default async function OrderEntryPage({
                       </td>
                     )}
                     <td className="px-3 py-3">
-                      <div className="flex items-center gap-3 whitespace-nowrap font-medium text-primary">
+                      <RowActions>
                         {canAccessOrder(actor, "orders.print", row, today) && (
-                          <PreviewLink
+                          <RowPreview
                             href={`/orders/${row.id}/slip`}
                             title={`${t.slipTitle} ${row.orderNo}`}
-                          >
-                            {t.slip}
-                          </PreviewLink>
+                          />
                         )}
-                        <Link href={`/orders/${row.id}/edit`}>{t.edit}</Link>
-                        <Link href={`/orders?date=${date}&duplicate=${row.id}`}>
-                          {t.duplicate}
-                        </Link>
+                        <RowLink kind="edit" href={`/orders/${row.id}/edit`} />
+                        <RowLink
+                          kind="copy"
+                          href={`/orders?date=${date}&duplicate=${row.id}`}
+                        />
                         {can(actor.roleCode, "orders.void") && (
-                          <Link
-                            className="text-negative"
+                          <RowLink
+                            kind="delete"
                             href={`/orders/${row.id}/edit?void=1`}
-                          >
-                            {t.void}
-                          </Link>
+                          />
                         )}
-                      </div>
+                      </RowActions>
                     </td>
                   </tr>
                 ))}

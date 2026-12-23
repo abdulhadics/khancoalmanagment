@@ -16,13 +16,13 @@ Use **Manage** beside a staff member to change their role, disable their access,
 
 Open **Customers** and choose **Add customer**. Enter the business name and any contact details. Set a credit limit when the customer has one. The Owner can enter an opening receivable and its effective date when the customer already owes the company money.
 
-Use the search box and status filter to find a customer. Choose **Edit** to update their details or set their status to **Inactive**. The Owner can use **Delete customer** when the customer has no orders, payments, balance, or deliveries. A dispatch directory only shows active customers. The customer list shows recorded sales, receipts, and the balance through the current business day.
+Use the search box and status filter to find a customer. Choose **Edit** to update their details or set their status to **Inactive**. The Owner can delete a customer from the list. If the customer has orders, payments, or deliveries, a second confirmation shows how many will be deleted too. A dispatch directory only shows active customers. The customer list shows recorded sales, receipts, and the balance through the current business day.
 
 ## Suppliers and mines
 
 Open **Suppliers** and choose **Add supplier**. Enter the company or mine name, contact details, and a default mine when you know it. The Owner can enter an opening payable with the date the balance takes effect.
 
-Open a supplier's record to add or edit mines. Set an active mine as default if the supplier usually dispatches from it. A supplier can have several active mines. The Owner can delete a supplier or mine that has no recorded activity. Use a payable adjustment with a reason to correct the recorded opening balance.
+Open a supplier's record to add or edit mines. Set an active mine as default if the supplier usually dispatches from it. A supplier can have several active mines. The Owner can delete a supplier in the same way, and a mine that no order uses. Use a payable adjustment with a reason to correct the recorded opening balance.
 
 ## Company and bank settings
 
@@ -38,7 +38,7 @@ Use **Same supplier for all** and **Same mine for all** when a batch uses one so
 
 Choose **Add all orders** to save the batch. Correct any highlighted fields and resubmit with the same form. The Accountant or Owner can price and post the Operator's pending dispatches.
 
-Use **Orders for selected date** to review the saved dispatches. Open **Preview slip** for one dispatch or **Preview day report** for the selected date, then print or download it. **Edit** opens the fields allowed by your role. **Duplicate** copies a dispatch into a new form. Owners can delete a dispatch with a reason. It leaves every list and balance, and its order number and audit history are retained.
+Use **Orders for selected date** to review the saved dispatches. Open **View** for one dispatch or **Preview day report** for the selected date, then print or download it. **Edit** opens the fields allowed by your role. **Duplicate** copies a dispatch into a new form. Owners can delete a dispatch with a reason. It leaves every list and balance, and its order number and audit history are retained.
 
 ## Receipts and supplier payments
 
@@ -46,13 +46,13 @@ Open **Account** to record a customer receipt or supplier payment. Use **Quick r
 
 Review the amount before saving. If it exceeds the outstanding balance, confirm the advance. Open the new voucher PDF to print the receipt or payment. The customer and supplier tables show the balances after posting.
 
-Use **Account transactions** to find vouchers by party, reference, date, method, or status. The account shows cheques in cash totals at issuance and lists the uncleared amounts separately. Mark a cheque deposited before marking it cleared or bounced. Enter the effective date and a reason for a bounce. The ledger reverses the cheque on that date. An Owner can delete a voucher with a reason. Choose the **Deleted** status to review deleted vouchers.
+Use **Account transactions** to find vouchers by party, reference, date, method, or status. The account shows cheques in cash totals at issuance and lists the uncleared amounts separately. Mark a cheque deposited before marking it cleared or bounced. Enter the effective date and a reason for a bounce. The ledger reverses the cheque on that date. An Owner can edit a voucher, which replaces it under a new number, or delete it with a reason. Choose the **Deleted** status to review deleted vouchers.
 
 ## Sales and ledgers
 
 Use **Details** to open the sales list, customer ledger, or supplier ledger. The sales list shows orders and totals for the date range and party filters you choose. The Owner can select rows on the visible page and delete them together after entering a reason.
 
-Open **Supply (Sell)** for customers, selling rates, and sales amounts only. Open **Purchase (Buy)** for suppliers, buying rates, and purchase amounts only. Each page has its own filters, totals, preview, and CSV.
+Open **Supply (Sell)** for customers, selling rates, and sales amounts only. Open **Purchase (Buy)** for suppliers, buying rates, and purchase amounts only. Each page has its own filters, totals, preview, and CSV, and shows money moved in cash and through the bank. **Purchase Report** under Reports groups purchases by supplier, mine, date, or truck.
 
 Select a customer or supplier to see its opening balance, movements in the selected period, running balance, and closing balance. Use **Orders** or **Payments** to focus the list. The running balance still includes earlier entries that the filter hides. Open an order or voucher from its ledger row to review the document.
 

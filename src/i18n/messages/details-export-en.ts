@@ -16,6 +16,7 @@ export const detailsExport = {
   customer: "Customer",
   supplier: "Supplier",
   mine: "Mine",
+  mineName: "Mine name",
   vehicle: "Vehicle",
   bilty: "Bilty",
   vehicleBilty: "Vehicle / bilty",

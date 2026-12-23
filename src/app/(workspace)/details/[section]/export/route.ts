@@ -38,10 +38,8 @@ export async function GET(
     );
   } catch (error) {
     console.error("Export details failed:", error);
-    const message = error instanceof Error ? error.message : documentPrint.unavailable;
-    return printTextResponse(
-      message || documentPrint.unavailable,
-      500,
-    );
+    const message =
+      error instanceof Error ? error.message : documentPrint.unavailable;
+    return printTextResponse(message || documentPrint.unavailable, 500);
   }
 }

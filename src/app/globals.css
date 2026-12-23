@@ -712,3 +712,20 @@ button:not(:disabled) {
     display: none;
   }
 }
+
+.pin-actions {
+  position: relative;
+}
+
+/* The action links stay in view while a wide table slides underneath them. */
+@media (min-width: 40rem) {
+  .pin-actions tr > :last-child {
+    position: sticky;
+    inset-inline-end: 0;
+    background: var(--card);
+    box-shadow: -1px 0 0 var(--border);
+  }
+  .pin-actions :is(thead, tfoot) tr > :last-child {
+    background: var(--muted);
+  }
+}

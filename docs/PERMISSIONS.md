@@ -4,33 +4,35 @@ The application uses one role per active staff account. The server checks the ac
 
 ## Role matrix
 
-| Action | Owner | Accountant | Operator | Viewer |
-| --- | --- | --- | --- | --- |
-| Sign in, manage own password and 2FA, sign out, revoke own sessions | Yes | Yes | Yes | Yes |
-| View dashboard | Full and backup status | Financial | Dispatch summary | Financial |
-| View parties and mines | Full | Full | Dispatch directory | Report filters and results |
-| Create, edit, deactivate or quick-add parties and mines | Yes | Yes | — | — |
-| Delete a party or mine that has no recorded activity | Yes | — | — | — |
-| Delete a delivery record or pickup | Yes | — | — | — |
-| Set or adjust opening balances | Yes | — | — | — |
-| View orders | All | All | Own orders dated today, with dispatch fields only | Read-only report rows |
-| Create orders, including bulk entry and duplication | Yes | Yes | Today, with dispatch fields only | — |
-| Edit a pending-pricing dispatch | Yes | Yes | Own order dated today, with dispatch fields only | — |
-| Price, post or correct an open-period order | Yes | Yes | — | — |
-| Edit vehicle, bilty or notes on a posted order in an open period | Yes | Yes | Own order dated today | — |
-| Print dispatch slip | Yes | Yes | Own order dated today, dispatch fields only | — |
-| Soft-delete or bulk-delete orders with a reason | Yes | — | — | — |
-| View Sales, Customer and Supplier Details and running ledgers | Yes | Yes | — | — |
-| View account balances, transactions and vouchers | Yes | Yes | — | — |
-| Record receipts or payments and advance cheque status | Yes | Yes | — | — |
-| Reverse an erroneous payment with a reason | Yes | — | — | — |
-| View the five reports | Yes | Yes | — | Read-only |
-| Use report/ledger CSV, print or PDF export and voucher PDFs | Yes | Yes | — | — |
-| Change company, bank and document settings | Yes | — | — | — |
-| Create, disable and reset staff accounts, assign roles and view last login | Yes | — | — | — |
-| View audit trail or run the integrity check | Yes | — | — | — |
-| Lock or unlock accounting periods with a reason | Yes | — | — | — |
-| Create or download an encrypted database backup | Yes | — | — | — |
+| Action                                                                     | Owner                  | Accountant | Operator                                          | Viewer                     |
+| -------------------------------------------------------------------------- | ---------------------- | ---------- | ------------------------------------------------- | -------------------------- |
+| Sign in, manage own password and 2FA, sign out, revoke own sessions        | Yes                    | Yes        | Yes                                               | Yes                        |
+| View dashboard                                                             | Full and backup status | Financial  | Dispatch summary                                  | Financial                  |
+| View parties and mines                                                     | Full                   | Full       | Dispatch directory                                | Report filters and results |
+| Create, edit, deactivate or quick-add parties and mines                    | Yes                    | Yes        | —                                                 | —                          |
+| Delete a mine that no order uses                                           | Yes                    | —          | —                                                 | —                          |
+| Delete a customer or supplier, including its entries after confirmation    | Yes                    | —          | —                                                 | —                          |
+| Edit (replace) a receipt or payment voucher                                | Yes                    | —          | —                                                 | —                          |
+| Delete a delivery record or pickup                                         | Yes                    | —          | —                                                 | —                          |
+| Set or adjust opening balances                                             | Yes                    | —          | —                                                 | —                          |
+| View orders                                                                | All                    | All        | Own orders dated today, with dispatch fields only | Read-only report rows      |
+| Create orders, including bulk entry and duplication                        | Yes                    | Yes        | Today, with dispatch fields only                  | —                          |
+| Edit a pending-pricing dispatch                                            | Yes                    | Yes        | Own order dated today, with dispatch fields only  | —                          |
+| Price, post or correct an open-period order                                | Yes                    | Yes        | —                                                 | —                          |
+| Edit vehicle, bilty or notes on a posted order in an open period           | Yes                    | Yes        | Own order dated today                             | —                          |
+| Print dispatch slip                                                        | Yes                    | Yes        | Own order dated today, dispatch fields only       | —                          |
+| Soft-delete or bulk-delete orders with a reason                            | Yes                    | —          | —                                                 | —                          |
+| View Sales, Customer and Supplier Details and running ledgers              | Yes                    | Yes        | —                                                 | —                          |
+| View account balances, transactions and vouchers                           | Yes                    | Yes        | —                                                 | —                          |
+| Record receipts or payments and advance cheque status                      | Yes                    | Yes        | —                                                 | —                          |
+| Reverse an erroneous payment with a reason                                 | Yes                    | —          | —                                                 | —                          |
+| View the five reports                                                      | Yes                    | Yes        | —                                                 | Read-only                  |
+| Use report/ledger CSV, print or PDF export and voucher PDFs                | Yes                    | Yes        | —                                                 | —                          |
+| Change company, bank and document settings                                 | Yes                    | —          | —                                                 | —                          |
+| Create, disable and reset staff accounts, assign roles and view last login | Yes                    | —          | —                                                 | —                          |
+| View audit trail or run the integrity check                                | Yes                    | —          | —                                                 | —                          |
+| Lock or unlock accounting periods with a reason                            | Yes                    | —          | —                                                 | —                          |
+| Create or download an encrypted database backup                            | Yes                    | —          | —                                                 | —                          |
 
 The date in an Operator scope is the current Asia/Karachi business date, determined by the server at the time of the operation. Ownership is the authenticated creator recorded on the order. The Operator cannot change the actor or date to expand this scope. A source order must also be in scope before the server will duplicate it. A period lock blocks writes for all roles. The Owner can unlock a period through an explicit action with a recorded reason.
 

@@ -35,7 +35,34 @@ function PeriodInput({
   );
 }
 
-export function ReportPeriodFields({
+export function ReportDateFields({
+  prefix,
+  fields,
+}: {
+  prefix: string;
+  fields: Fields;
+}) {
+  return (
+    <>
+      <PeriodInput
+        id={`${prefix}-from`}
+        label={t.from}
+        name="from"
+        value={fields.from}
+        type="date"
+      />
+      <PeriodInput
+        id={`${prefix}-to`}
+        label={t.to}
+        name="to"
+        value={fields.to}
+        type="date"
+      />
+    </>
+  );
+}
+
+export function ReportMonthFields({
   prefix,
   fields,
 }: {
@@ -69,20 +96,6 @@ export function ReportPeriodFields({
           ))}
         </select>
       </div>
-      <PeriodInput
-        id={`${prefix}-from`}
-        label={t.from}
-        name="from"
-        value={fields.from}
-        type="date"
-      />
-      <PeriodInput
-        id={`${prefix}-to`}
-        label={t.to}
-        name="to"
-        value={fields.to}
-        type="date"
-      />
     </>
   );
 }

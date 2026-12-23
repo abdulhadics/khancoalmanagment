@@ -87,7 +87,11 @@ describe("customer master data on PostgreSQL", () => {
         context,
         defaultInput("Pager " + i),
       );
-    const filter = { q: prefix + " Pager", status: "active" as const };
+    const filter = {
+      pageSize: 8,
+      q: prefix + " Pager",
+      status: "active" as const,
+    };
     for (const user of [operator, accountant]) {
       const a = await listCustomers(database, user, { ...filter, page: 1 });
       const b = await listCustomers(database, user, { ...filter, page: 500 });
@@ -225,6 +229,7 @@ describe("customer master data on PostgreSQL", () => {
     });
     expect(activeDirectory).toEqual({
       mode: "directory",
+      pageSize: 10,
       matchedCount: 1,
       page: 1,
       lastPage: 1,

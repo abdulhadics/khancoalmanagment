@@ -8,6 +8,7 @@ export const runtime = "nodejs";
 
 const sections: readonly ReportSection[] = [
   "sales",
+  "purchases",
   "customers",
   "customer",
   "suppliers",

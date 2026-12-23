@@ -1,5 +1,12 @@
+import {
+  RowActions,
+  RowLink,
+  RowPreview,
+} from "@/components/workspace/row-actions";
+import { FilterHint } from "@/components/workspace/filter-hint";
+import { MoreFilters } from "@/components/workspace/more-filters";
 import { Decimal } from "decimal.js";
-import { FileDown, Printer, Truck } from "lucide-react";
+import { FileDown, Plus, Printer, Truck } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -13,7 +20,12 @@ import { formatCurrency, formatDecimal } from "@/domain/number-display";
 import { can } from "@/domain/permissions";
 import { partyDispatchSlips } from "@/i18n/messages/dispatch-print-en";
 import { salesDetailsMessages as common } from "@/i18n/messages/sales-details-en";
+import { account } from "@/i18n/messages/account-en";
 import { tradeDetails as t } from "@/i18n/messages/trade-details-en";
+import {
+  readOrderPayments,
+  readTradePayments,
+} from "@/server/account/trade-payments";
 import { requireActor } from "@/server/auth/request-context";
 import { getDatabase } from "@/server/db/client";
 import { ReportPeriodError } from "@/server/reporting/period";
@@ -32,7 +44,7 @@ export type TradeQuery = Record<string, string | string[] | undefined>;
 
 const control =
   "h-10 min-w-0 rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const cell = "px-3 py-2.5 align-middle";
+const cell = "px-2.5 py-2.5 align-middle";
 const numberCell = `${cell} text-end whitespace-nowrap tabular-nums`;
 
 const sides = {
@@ -83,6 +95,142 @@ function ViewTabs({ side }: { side: TradeSide }) {
   );
 }
 
+function TradePayments({
+  side,
+  payments,
+  money,
+  dateFormat,
+  mayEdit,
+}: {
+  side: TradeSide;
+  payments: Awaited<ReturnType<typeof readTradePayments>>;
+  money: (value: string) => string;
+  dateFormat: Parameters<typeof formatDocumentDate>[1];
+  mayEdit: boolean;
+}) {
+  const text = t[side];
+  const heading = `${side}-money`;
+  return (
+    <section
+      aria-labelledby={heading}
+      className="mt-6 overflow-hidden rounded-[var(--radius)] border border-border bg-card"
+    >
+      <div className="flex flex-wrap items-end justify-between gap-3 p-4">
+        <div>
+          <h2 id={heading} className="text-lg font-semibold">
+            {text.money}
+          </h2>
+          <p className="text-sm text-muted-foreground">{text.moneyHelp}</p>
+        </div>
+        <Button asChild variant="outline" size="sm">
+          <Link
+            href={`/account?direction=${side === "buy" ? "OUT" : "IN"}#account-transactions`}
+          >
+            {t.allMoney}
+          </Link>
+        </Button>
+      </div>
+      {payments.rows.length ? (
+        <>
+          <div
+            className="overflow-x-auto pin-actions border-t border-border"
+            role="region"
+            aria-label={text.money}
+            tabIndex={0}
+          >
+            <table className="w-full text-sm">
+              <thead className="border-b border-border bg-muted/65 text-muted-foreground">
+                <tr>
+                  {[
+                    `${account.voucher} / ${account.date}`,
+                    side === "buy" ? account.supplier : account.customer,
+                    account.method,
+                    account.notes,
+                  ].map((label) => (
+                    <th
+                      key={label}
+                      scope="col"
+                      className={`${cell} text-start font-semibold whitespace-nowrap`}
+                    >
+                      {label}
+                    </th>
+                  ))}
+                  <th scope="col" className={`${numberCell} font-semibold`}>
+                    {account.amount}
+                  </th>
+                  <th
+                    scope="col"
+                    className={`${cell} text-start font-semibold`}
+                  >
+                    {account.actions}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {payments.rows.map((row) => (
+                  <tr key={row.id}>
+                    <th
+                      scope="row"
+                      className={`${cell} text-start font-semibold whitespace-nowrap`}
+                    >
+                      {row.voucherNo}
+                      <span className="block font-normal text-muted-foreground">
+                        {formatDocumentDate(
+                          parseBusinessDate(row.businessDate),
+                          dateFormat,
+                        )}
+                      </span>
+                    </th>
+                    <td className={cell}>{row.party}</td>
+                    <td className={cell}>
+                      {account.methods[row.method]}
+                      <span className="block text-muted-foreground">
+                        {[
+                          row.method === "CASH" ? null : row.bankName,
+                          row.referenceNo,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </td>
+                    <td className={cell}>{row.notes ?? t.none}</td>
+                    <td className={`${numberCell} font-medium`}>
+                      {money(row.amount)}
+                    </td>
+                    <td className={cell}>
+                      <RowActions>
+                        <RowPreview
+                          href={`/account/vouchers/${row.id}`}
+                          title={`${account.voucherTitle} ${row.voucherNo}`}
+                        />
+                        {mayEdit && (
+                          <RowLink
+                            kind="edit"
+                            href={`/account/vouchers/${row.id}/edit`}
+                          />
+                        )}
+                      </RowActions>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {payments.count > payments.rows.length && (
+            <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground">
+              {t.recent(payments.rows.length, payments.count)}
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="border-t border-border p-4 text-sm text-muted-foreground">
+          {text.noMoney}
+        </p>
+      )}
+    </section>
+  );
+}
+
 export async function TradeDetailsView({
   side,
   query,
@@ -107,9 +255,23 @@ export async function TradeDetailsView({
       throw error;
   }
   const filters = data?.filters ?? parseSalesFilters();
-  const [catalogs, prefs] = await Promise.all([
+  const partyId = side === "buy" ? filters.supplierId : filters.customerId;
+  const [catalogs, prefs, payments, orderPayments] = await Promise.all([
     readSalesPartyCatalogs(database, actor, filters),
     readDocumentDisplayPreferences(database),
+    readTradePayments(database, actor, side, {
+      period: filters.period,
+      partyId,
+    }),
+    readOrderPayments(
+      database,
+      actor,
+      side,
+      (data?.rows ?? []).map((row) => ({
+        orderNo: row.orderNo,
+        partyId: side === "buy" ? row.supplierId : row.customerId,
+      })),
+    ),
   ]);
   const money = (value: string) => formatCurrency(value, prefs);
   const quantity = (value: string) =>
@@ -142,6 +304,12 @@ export async function TradeDetailsView({
               ),
         },
         { label: text.amount, value: money(data.totals[total]) },
+        ...(filters.q
+          ? []
+          : [
+              { label: text.cash, value: money(payments.cash) },
+              { label: text.bank, value: money(payments.bank) },
+            ]),
       ]
     : [];
 
@@ -152,29 +320,37 @@ export async function TradeDetailsView({
           <h1>{text.title}</h1>
           <p>{text.description}</p>
         </div>
-        {mayExport && data && data.total > 0 && (
-          <div className="flex gap-2">
-            <Button asChild size="sm">
-              <PreviewLink
-                title={text.title}
-                href={`${path}/export?format=pdf&${exportQuery}`}
-              >
-                <Printer size={16} aria-hidden />
-                {t.preview}
-              </PreviewLink>
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <a href={`${path}/export?format=csv&${exportQuery}`}>
-                <FileDown size={16} aria-hidden />
-                {common.exportCsv}
-              </a>
-            </Button>
-          </div>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <Button asChild size="sm">
+            <Link href="/orders">
+              <Plus size={16} aria-hidden />
+              {text.add}
+            </Link>
+          </Button>
+          {mayExport && data && data.total > 0 && (
+            <>
+              <Button asChild variant="outline" size="sm">
+                <PreviewLink
+                  title={text.title}
+                  href={`${path}/export?format=pdf&${exportQuery}`}
+                >
+                  <Printer size={16} aria-hidden />
+                  {t.preview}
+                </PreviewLink>
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <a href={`${path}/export?format=csv&${exportQuery}`}>
+                  <FileDown size={16} aria-hidden />
+                  {common.exportCsv}
+                </a>
+              </Button>
+            </>
+          )}
+        </div>
       </header>
       <ViewTabs side={side} />
       {data && (
-        <dl className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <dl className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {cards.map((card) => (
             <div
               key={card.label}
@@ -220,32 +396,6 @@ export async function TradeDetailsView({
                 defaultValue={value("to")}
               />
             </Field>
-            <Field label={common.month}>
-              <select
-                className={control}
-                name="month"
-                defaultValue={value("month") ?? ""}
-              >
-                <option value="">{common.allMonths}</option>
-                {common.months.map((month, index) => (
-                  <option key={month} value={index + 1}>
-                    {month}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label={common.year}>
-              <input
-                className={control}
-                name="year"
-                type="number"
-                inputMode="numeric"
-                min="1000"
-                max="9999"
-                defaultValue={value("year")}
-                placeholder={common.allYears}
-              />
-            </Field>
             <Field label={common.search}>
               <input
                 className={control}
@@ -256,31 +406,60 @@ export async function TradeDetailsView({
                 placeholder={text.search}
               />
             </Field>
-            <Field label={common.pageSize}>
-              <select
-                name="pageSize"
-                className={control}
-                defaultValue={filters.pageSize}
-              >
-                {salesPageSizes.map((size) => (
-                  <option key={size} value={size}>
-                    {size}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <MoreFilters open={Boolean(value("month") || value("year"))}>
+              <Field label={common.month}>
+                <select
+                  className={control}
+                  name="month"
+                  defaultValue={value("month") ?? ""}
+                >
+                  <option value="">{common.allMonths}</option>
+                  {common.months.map((month, index) => (
+                    <option key={month} value={index + 1}>
+                      {month}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label={common.year}>
+                <input
+                  className={control}
+                  name="year"
+                  type="number"
+                  inputMode="numeric"
+                  min="1000"
+                  max="9999"
+                  defaultValue={value("year")}
+                  placeholder={common.allYears}
+                />
+              </Field>
+              <Field label={common.pageSize}>
+                <select
+                  name="pageSize"
+                  className={control}
+                  defaultValue={filters.pageSize}
+                >
+                  {salesPageSizes.map((size) => (
+                    <option key={size} value={size}>
+                      {size}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </MoreFilters>
             <div className="flex flex-wrap gap-2 sm:col-span-2 xl:col-span-4">
               <Button type="submit">{common.filter}</Button>
               <Button variant="ghost" asChild>
                 <Link href={path}>{common.clear}</Link>
               </Button>
+              <FilterHint />
             </div>
           </form>
         </div>
         <div className="border-t border-border">
           {data && data.rows.length > 0 ? (
             <div
-              className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
+              className="overflow-x-auto pin-actions focus-visible:outline-2 focus-visible:outline-ring"
               aria-label={text.title}
               role="region"
               tabIndex={0}
@@ -291,11 +470,9 @@ export async function TradeDetailsView({
                   <tr>
                     {[
                       common.columns.orderNo,
-                      common.columns.businessDate,
                       common.columns[party],
                       ...(buying ? [common.columns.mine] : []),
-                      common.columns.vehicleNo,
-                      t.bilty,
+                      `${common.columns.vehicleNo} / ${t.bilty}`,
                     ].map((label) => (
                       <th
                         key={label}
@@ -308,12 +485,12 @@ export async function TradeDetailsView({
                     {[
                       `${common.columns.weight} (${unit})`,
                       common.columns[rate],
-                      common.columns[amount],
+                      `${common.columns[amount]} / ${text.paid}`,
                     ].map((label) => (
                       <th
                         key={label}
                         scope="col"
-                        className={`${numberCell} font-semibold`}
+                        className={`${cell} text-end font-semibold`}
                       >
                         {label}
                       </th>
@@ -334,56 +511,82 @@ export async function TradeDetailsView({
                         className={`${cell} text-start font-semibold whitespace-nowrap`}
                       >
                         {row.orderNo}
-                      </th>
-                      <td className={`${cell} whitespace-nowrap`}>
-                        <time dateTime={row.businessDate}>
+                        <time
+                          dateTime={row.businessDate}
+                          className="block font-normal text-muted-foreground"
+                        >
                           {formatDocumentDate(
                             parseBusinessDate(row.businessDate),
                             prefs.dateFormat,
                           )}
                         </time>
-                      </td>
+                      </th>
                       <td
                         className={`${cell} min-w-32 [overflow-wrap:anywhere]`}
                       >
                         {row[party]}
                       </td>
-                      {buying && <td className={cell}>{row.mine}</td>}
+                      {buying && (
+                        <td className={`${cell} min-w-24`}>
+                          {row.mine}
+                          <span className="block text-muted-foreground">
+                            {row.mineName}
+                          </span>
+                        </td>
+                      )}
                       <td className={`${cell} whitespace-nowrap`}>
                         {row.vehicleNo}
+                        {row.biltyNo && (
+                          <span className="block text-muted-foreground">
+                            {row.biltyNo}
+                          </span>
+                        )}
                       </td>
-                      <td className={cell}>{row.biltyNo ?? t.none}</td>
                       <td className={numberCell}>{quantity(row.weight)}</td>
                       <td className={numberCell}>{money(row[rate])}</td>
                       <td className={`${numberCell} font-medium`}>
                         {money(row[amount])}
+                        {orderPayments.get(row.orderNo)?.map((entry, index) => (
+                          <p
+                            key={index}
+                            className="text-xs font-semibold text-positive"
+                          >
+                            {entry.method === "CASH"
+                              ? account.methods.CASH
+                              : entry.method === "ADJUSTMENT"
+                                ? account.methods.ADJUSTMENT
+                                : t.bankShort}{" "}
+                            {money(entry.amount)}
+                          </p>
+                        )) ?? (
+                          <span className="block text-xs text-muted-foreground">
+                            {t.onAccount}
+                          </span>
+                        )}
                       </td>
                       <td className={cell}>
-                        <div className="flex gap-x-3 whitespace-nowrap font-medium text-primary">
-                          <PreviewLink
-                            className="hover:underline"
+                        <RowActions>
+                          <RowPreview
                             title={`${partyDispatchSlips[party].title} ${row.orderNo}`}
                             href={`/orders/${row.id}/slip?party=${party}`}
-                          >
-                            {t.slip}
-                          </PreviewLink>
-                          <Link
-                            className="hover:underline"
+                          />
+                          <RowLink
+                            kind="edit"
                             href={`/orders/${row.id}/edit`}
-                            prefetch={false}
-                          >
-                            {common.edit}
-                          </Link>
-                          {mayDelete && (
-                            <Link
-                              className="text-destructive hover:underline"
-                              href={`/orders/${row.id}/edit?void=1`}
-                              prefetch={false}
-                            >
-                              {common.void}
-                            </Link>
+                          />
+                          {!orderPayments.has(row.orderNo) && (
+                            <RowLink
+                              kind={buying ? "pay" : "receive"}
+                              href={`/account?${buying ? "pay" : "receive"}=${buying ? row.supplierId : row.customerId}&order=${encodeURIComponent(row.orderNo)}&amount=${row[amount]}#${buying ? "supplier-payment" : "customer-receipt"}`}
+                            />
                           )}
-                        </div>
+                          {mayDelete && (
+                            <RowLink
+                              kind="delete"
+                              href={`/orders/${row.id}/edit?void=1`}
+                            />
+                          )}
+                        </RowActions>
                       </td>
                     </tr>
                   ))}
@@ -392,7 +595,7 @@ export async function TradeDetailsView({
                   <tr>
                     <th
                       scope="row"
-                      colSpan={buying ? 6 : 5}
+                      colSpan={buying ? 4 : 3}
                       className={`${cell} text-start`}
                     >
                       {common.totals}
@@ -426,6 +629,15 @@ export async function TradeDetailsView({
           />
         )}
       </div>
+      {!filters.q && (
+        <TradePayments
+          side={side}
+          payments={payments}
+          money={money}
+          dateFormat={prefs.dateFormat}
+          mayEdit={can(actor.roleCode, "account.void")}
+        />
+      )}
     </>
   );
 }

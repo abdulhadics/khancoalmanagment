@@ -1,3 +1,6 @@
+import { RowActions, RowLink } from "@/components/workspace/row-actions";
+import { MoreFilters } from "@/components/workspace/more-filters";
+import { FilterHint } from "@/components/workspace/filter-hint";
 import {
   SalesSelection,
   SalesExportLink,
@@ -9,7 +12,10 @@ import { FileDown, Printer, Search } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { ReportPeriodFields } from "@/components/workspace/report-period-fields";
+import {
+  ReportDateFields,
+  ReportMonthFields,
+} from "@/components/workspace/report-period-fields";
 import { formatCurrency, formatDecimal } from "@/domain/number-display";
 import { can } from "@/domain/permissions";
 import { ledgerMessages as common } from "@/i18n/messages/ledger-en";
@@ -93,33 +99,37 @@ function SummaryFilters({
             />
           </div>
         </div>
-        <ReportPeriodFields prefix="report-party" fields={filters} />
-        <div className="grid min-w-0 gap-1.5">
-          <label
-            htmlFor="report-party-page-size"
-            className="text-sm font-semibold"
-          >
-            {common.pageSize}
-          </label>
-          <select
-            id="report-party-page-size"
-            name="pageSize"
-            defaultValue={filters.pageSize}
-            className={field}
-          >
-            {ledgerPageSizes.map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
-        </div>
+        <ReportDateFields prefix="report-party" fields={filters} />
+        <MoreFilters open={Boolean(filters.year || filters.month)}>
+          <ReportMonthFields prefix="report-party" fields={filters} />
+          <div className="grid min-w-0 gap-1.5">
+            <label
+              htmlFor="report-party-page-size"
+              className="text-sm font-semibold"
+            >
+              {common.pageSize}
+            </label>
+            <select
+              id="report-party-page-size"
+              name="pageSize"
+              defaultValue={filters.pageSize}
+              className={field}
+            >
+              {ledgerPageSizes.map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+          </div>
+        </MoreFilters>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="submit">{common.apply}</Button>
         <Button variant="ghost" asChild>
           <Link href={path}>{common.reset}</Link>
         </Button>
+        <FilterHint />
       </div>
     </form>
   );
@@ -205,33 +215,23 @@ function ReportRowActions({
   pay: boolean;
 }) {
   const customer = kind === "customer";
-  const linkClass = "font-semibold text-primary hover:underline";
   return (
-    <div className="flex flex-wrap items-center gap-3 whitespace-nowrap">
-      {ledger && (
-        <Link
-          className={linkClass}
-          href={reportUrl(`/details/${kind}s`, filters, { partyId: row.id })}
-        >
-          {t.ledger}
-        </Link>
-      )}
+    <RowActions>
+      <RowLink
+        kind="view"
+        href={reportUrl(
+          ledger ? `/details/${kind}s` : `/reports/${kind}`,
+          filters,
+          { partyId: row.id },
+        )}
+      />
       {pay && row.isActive && (
-        <Link
-          className={linkClass}
+        <RowLink
+          kind={customer ? "receive" : "pay"}
           href={`/account?${customer ? "receive" : "pay"}=${row.id}#${customer ? "customer-receipt" : "supplier-payment"}`}
-        >
-          {t[kind].action}
-        </Link>
+        />
       )}
-      <Link
-        className={linkClass}
-        href={reportUrl(`/reports/${kind}`, filters, { partyId: row.id })}
-      >
-        {t.view}
-        <span className="sr-only"> {row.name}</span>
-      </Link>
-    </div>
+    </RowActions>
   );
 }
 
@@ -265,7 +265,7 @@ function SummaryTable({
       role="region"
       aria-label={labels.title}
       tabIndex={0}
-      className="overflow-x-auto rounded-[var(--radius)] border border-border bg-card"
+      className="overflow-x-auto pin-actions rounded-[var(--radius)] border border-border bg-card"
     >
       <table className="w-full min-w-[57rem] text-start text-sm">
         <caption className="sr-only">{labels.title}</caption>

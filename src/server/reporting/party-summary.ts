@@ -5,6 +5,7 @@ import {
   type LedgerPartyIdentity,
   type PartyLedgerFilters,
 } from "../details/party-ledger";
+import { listedParty } from "../parties/deleted";
 import { partyLedgerRollupQuery } from "../repositories/party-ledger-rollups";
 import { readDocumentDisplayPreferences } from "../settings/company";
 
@@ -98,7 +99,8 @@ export async function readPartySummaryReport(
   const search = filters.q.toLowerCase();
   const lookup = Prisma.sql`
     FROM ${table} AS party
-    WHERE (${search} = '' OR strpos(party.name_key, ${search}) > 0 OR strpos(lower(party.code), ${search}) > 0)
+    WHERE ${listedParty(kind, Prisma.sql`party`)}
+      AND (${search} = '' OR strpos(party.name_key, ${search}) > 0 OR strpos(lower(party.code), ${search}) > 0)
   `;
   const selectedFilter = selected
     ? Prisma.sql`AND party.id::text IN (${Prisma.join(selected)})`

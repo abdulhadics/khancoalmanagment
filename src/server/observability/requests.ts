@@ -45,6 +45,7 @@ const methods = new Set([
 const details = new Set(["sales", "sell", "buy", "customers", "suppliers"]);
 const reports = new Set([
   "sales",
+  "purchases",
   "customers",
   "suppliers",
   "customer",

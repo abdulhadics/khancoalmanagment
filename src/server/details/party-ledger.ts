@@ -1,3 +1,4 @@
+import { listedParty } from "../parties/deleted";
 import { Decimal } from "decimal.js";
 import { z } from "zod";
 import { todayBusinessDate } from "@/domain/business-date";
@@ -116,32 +117,18 @@ export function readLedgerPartyChoices(
 ) {
   return tx.$queryRaw<LedgerPartyIdentity[]>(Prisma.sql`
     SELECT id, code, name, is_active AS "isActive"
-    FROM ${partyTable(kind)} ORDER BY name_key, id
+    FROM ${partyTable(kind)} AS party WHERE ${listedParty(kind, Prisma.sql`party`)} ORDER BY name_key, id
   `);
 }
 
-// A deleted order or voucher and its same-day reversal cancel out exactly, so
-// hiding the pair never changes an opening, running, or closing balance.
+// An entry that was corrected or deleted and its same-day reversal cancel out
+// exactly, so hiding the pair never changes an opening, running, or closing
+// balance. The audit log keeps every change.
 const excludesDeleted = Prisma.sql`
-  NOT (
-    EXISTS (
-      SELECT 1 FROM ledger_entries AS pair
-      WHERE (pair.reverses_id = entry.id OR pair.id = entry.reverses_id)
-        AND pair.business_date = entry.business_date
-    )
-    AND (
-      EXISTS (
-        SELECT 1 FROM order_revisions AS deleted_revision
-        JOIN orders AS deleted_order ON deleted_order.id = deleted_revision.order_id
-        WHERE deleted_revision.id = entry.order_revision_id
-          AND deleted_order.status = 'VOIDED'
-      )
-      OR EXISTS (
-        SELECT 1 FROM payments AS deleted_payment
-        WHERE deleted_payment.id = entry.payment_id
-          AND deleted_payment.status = 'VOIDED'
-      )
-    )
+  NOT EXISTS (
+    SELECT 1 FROM ledger_entries AS pair
+    WHERE (pair.reverses_id = entry.id OR pair.id = entry.reverses_id)
+      AND pair.business_date = entry.business_date
   )
 `;
 

@@ -1,6 +1,7 @@
 export const notifications = {
   title: "Notifications & Reminders",
-  description: "Alerts for overdue customer receivables, supplier payables, and pending coal pickups.",
+  description:
+    "Alerts for overdue customer receivables, supplier payables, and pending coal pickups.",
   unread: "Unread alerts",
   all: "All notifications",
   markRead: "Mark read",

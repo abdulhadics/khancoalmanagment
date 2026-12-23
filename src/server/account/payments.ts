@@ -235,6 +235,89 @@ async function runPaymentCommand(
   }
 }
 
+async function insertPayment(
+  tx: Prisma.TransactionClient,
+  actor: LivePrincipal,
+  request: PaymentRequest,
+  input: PaymentInput,
+  date: Date,
+  amount: string,
+) {
+  const party = await lockParty(tx, input);
+  if (!party?.isActive)
+    throw new PaymentCommandError("missingOrInactive", "partyId");
+  const bank = await activeBank(tx, input);
+  await checkAdvance(tx, input, amount);
+  const company = await tx.companySettings.findUniqueOrThrow({
+    where: { id: 1 },
+    select: { voucherPrefix: true, documentProfileId: true },
+  });
+  const { firstOrdinal: ordinal } = await reserveNumberBlock(
+    tx,
+    "VOUCHER",
+    0,
+    1,
+  );
+  const voucherNo = `${company.voucherPrefix}-${String(ordinal).padStart(6, "0")}`;
+  const incoming = input.direction === "IN";
+  const parties = {
+    customerId: incoming ? input.partyId : null,
+    supplierId: incoming ? null : input.partyId,
+  };
+  const status = input.method === "CHEQUE" ? "RECEIVED" : "POSTED";
+  const payment = await tx.payment.create({
+    data: {
+      voucherNo,
+      ordinal,
+      businessDate: date,
+      ...parties,
+      direction: input.direction,
+      method: input.method,
+      bankId: bank?.id ?? null,
+      bankName: bank?.name ?? null,
+      referenceNo: input.referenceNo,
+      amount,
+      notes: input.notes,
+      documentProfileId: company.documentProfileId,
+      createdById: actor.userId,
+      status,
+    },
+    select: { id: true },
+  });
+  await tx.ledgerEntry.create({
+    data: {
+      kind: incoming ? "CUSTOMER_RECEIPT" : "SUPPLIER_PAYMENT",
+      businessDate: date,
+      ...parties,
+      paymentId: payment.id,
+      amount: `-${amount}`,
+      actorId: actor.userId,
+    },
+    select: { id: true },
+  });
+  await appendAuditEvent(tx, {
+    ...request,
+    actor: { type: "USER", id: actor.userId },
+    area: "account",
+    action: "payment.create",
+    targetType: "payment",
+    targetId: payment.id,
+    outcome: "SUCCESS",
+    after: {
+      voucherNo,
+      businessDate: input.businessDate,
+      amount,
+      direction: input.direction,
+      method: input.method,
+      status,
+      partyId: input.partyId,
+      bankId: bank?.id ?? null,
+      advanceConfirmed: input.confirmAdvance,
+    },
+  });
+  return payment.id;
+}
+
 export async function createPayment(
   database: PrismaClient,
   actor: LivePrincipal,
@@ -260,84 +343,15 @@ export async function createPayment(
     },
     async (tx) => {
       await lockOpenBusinessMonths(tx, [date]);
-      const party = await lockParty(tx, input);
-      if (!party?.isActive)
-        throw new PaymentCommandError("missingOrInactive", "partyId");
-      const bank = await activeBank(tx, input);
-      await checkAdvance(tx, input, amount);
-      const company = await tx.companySettings.findUniqueOrThrow({
-        where: { id: 1 },
-        select: { voucherPrefix: true, documentProfileId: true },
-      });
-      const { firstOrdinal: ordinal } = await reserveNumberBlock(
-        tx,
-        "VOUCHER",
-        0,
-        1,
-      );
-      const voucherNo = `${company.voucherPrefix}-${String(ordinal).padStart(6, "0")}`;
-      const incoming = input.direction === "IN";
-      const parties = {
-        customerId: incoming ? input.partyId : null,
-        supplierId: incoming ? null : input.partyId,
-      };
-      const status = input.method === "CHEQUE" ? "RECEIVED" : "POSTED";
-      const payment = await tx.payment.create({
-        data: {
-          voucherNo,
-          ordinal,
-          businessDate: date,
-          ...parties,
-          direction: input.direction,
-          method: input.method,
-          bankId: bank?.id ?? null,
-          bankName: bank?.name ?? null,
-          referenceNo: input.referenceNo,
-          amount,
-          notes: input.notes,
-          documentProfileId: company.documentProfileId,
-          createdById: actor.userId,
-          status,
-        },
-        select: { id: true },
-      });
-      await tx.ledgerEntry.create({
-        data: {
-          kind: incoming ? "CUSTOMER_RECEIPT" : "SUPPLIER_PAYMENT",
-          businessDate: date,
-          ...parties,
-          paymentId: payment.id,
-          amount: `-${amount}`,
-          actorId: actor.userId,
-        },
-        select: { id: true },
-      });
-      await appendAuditEvent(tx, {
-        ...request,
-        actor: { type: "USER", id: actor.userId },
-        area: "account",
-        action: "payment.create",
-        targetType: "payment",
-        targetId: payment.id,
-        outcome: "SUCCESS",
-        after: {
-          voucherNo,
-          businessDate: input.businessDate,
-          amount,
-          direction: input.direction,
-          method: input.method,
-          status,
-          partyId: input.partyId,
-          bankId: bank?.id ?? null,
-          advanceConfirmed: input.confirmAdvance,
-        },
-      });
-      return payment.id;
+      return insertPayment(tx, actor, request, input, date, amount);
     },
   );
 }
 
-async function lockVoucher(tx: Prisma.TransactionClient, paymentId: string) {
+export async function lockVoucher(
+  tx: Prisma.TransactionClient,
+  paymentId: string,
+) {
   await tx.$queryRaw`SELECT id FROM payments WHERE id = ${paymentId}::uuid FOR UPDATE`;
   const voucher = await tx.payment.findUnique({
     where: { id: paymentId },
@@ -492,6 +506,94 @@ export async function transitionCheque(
   );
 }
 
+// The caller holds the business month and the voucher.
+export async function voidLockedPayment(
+  tx: Prisma.TransactionClient,
+  actor: LivePrincipal,
+  request: PaymentRequest,
+  voucher: LockedVoucher,
+  { date, reason, now }: { date: Date; reason: string; now: Date },
+) {
+  const reversalId = await appendPaymentReversal(tx, voucher, {
+    date,
+    reason,
+    actorId: actor.userId,
+  });
+  await tx.payment.update({
+    where: { id: voucher.id },
+    data: {
+      status: "VOIDED",
+      voidedById: actor.userId,
+      voidedAt: now,
+      voidReason: reason,
+    },
+    select: { id: true },
+  });
+  await appendAuditEvent(tx, {
+    ...request,
+    actor: { type: "USER", id: actor.userId },
+    area: "account",
+    action: "payment.void",
+    targetType: "payment",
+    targetId: voucher.id,
+    outcome: "SUCCESS",
+    before: { status: voucher.status },
+    after: {
+      status: "VOIDED",
+      businessDate: date.toISOString().slice(0, 10),
+      reversalId,
+    },
+  });
+}
+
+// An issued voucher never changes, so a correction deletes it and records the
+// corrected one in the same transaction under a new voucher number.
+export async function replacePayment(
+  database: PrismaClient,
+  actor: LivePrincipal,
+  request: PaymentRequest,
+  paymentId: string,
+  raw: unknown,
+  now = new Date(),
+) {
+  requirePermission(actor, "account.void");
+  const input = validate(paymentInput, raw);
+  const date = validBusinessDate(input.businessDate, now);
+  const amount = paymentAmount(input.amount);
+  validMethod(input);
+
+  return runPaymentCommand(
+    database,
+    actor,
+    {
+      key: input.key,
+      operation: "payment.replace",
+      payload: { ...input, amount, paymentId },
+      permission: "account.void",
+      now,
+    },
+    async (tx) => {
+      const issued = await tx.payment.findUnique({
+        where: { id: paymentId },
+        select: { businessDate: true, voucherNo: true },
+      });
+      if (!issued) throw new PaymentCommandError("missing", "paymentId");
+      await lockOpenBusinessMonths(tx, [issued.businessDate, date]);
+      const voucher = await lockVoucher(tx, paymentId);
+      if (voucher.direction !== input.direction)
+        throw new PaymentCommandError("invalid", "direction");
+      if (voucher.status !== "POSTED" && voucher.status !== "RECEIVED")
+        throw new PaymentCommandError("transition", "paymentId");
+      await voidLockedPayment(tx, actor, request, voucher, {
+        date: voucher.businessDate,
+        reason: "Corrected and recorded again",
+        now,
+      });
+      return insertPayment(tx, actor, request, input, date, amount);
+    },
+  );
+}
+
 export async function voidPayment(
   database: PrismaClient,
   actor: LivePrincipal,
@@ -516,35 +618,10 @@ export async function voidPayment(
       await lockOpenBusinessMonths(tx, [date]);
       const voucher = await lockVoucher(tx, input.paymentId);
       checkEffectiveDate(voucher, date);
-      const reversalId = await appendPaymentReversal(tx, voucher, {
+      await voidLockedPayment(tx, actor, request, voucher, {
         date,
         reason: input.reason,
-        actorId: actor.userId,
-      });
-      await tx.payment.update({
-        where: { id: voucher.id },
-        data: {
-          status: "VOIDED",
-          voidedById: actor.userId,
-          voidedAt: now,
-          voidReason: input.reason,
-        },
-        select: { id: true },
-      });
-      await appendAuditEvent(tx, {
-        ...request,
-        actor: { type: "USER", id: actor.userId },
-        area: "account",
-        action: "payment.void",
-        targetType: "payment",
-        targetId: voucher.id,
-        outcome: "SUCCESS",
-        before: { status: voucher.status },
-        after: {
-          status: "VOIDED",
-          businessDate: input.businessDate,
-          reversalId,
-        },
+        now,
       });
       return voucher.id;
     },

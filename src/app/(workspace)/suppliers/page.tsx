@@ -1,4 +1,8 @@
+import { RowActions, RowLink } from "@/components/workspace/row-actions";
+import { ConfirmDelete } from "@/components/workspace/confirm-delete";
+import { FilterHint } from "@/components/workspace/filter-hint";
 import { ListPager } from "@/components/workspace/list-pager";
+import { PageSizeSelect } from "@/components/workspace/page-size-select";
 import { Building2, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { PartyActions } from "@/components/workspace/party-actions";
@@ -7,6 +11,7 @@ import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { formatCurrency, formatDecimal } from "@/domain/number-display";
 import { can } from "@/domain/permissions";
+import { filterText } from "@/i18n/messages/filters-en";
 import { suppliersMessages as t } from "@/i18n/messages/suppliers-en";
 import { requireActor } from "@/server/auth/request-context";
 import { getDatabase } from "@/server/db/client";
@@ -15,6 +20,7 @@ import {
   listSuppliers,
 } from "@/server/parties/suppliers";
 import { readDocumentDisplayPreferences } from "@/server/settings/company";
+import { deleteSupplierAction } from "../delete-actions";
 
 type PageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -24,14 +30,16 @@ export const metadata = { title: t.title };
 
 const filterInput =
   "h-10 rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const cell = "px-4 py-3 align-top";
+const cell = "px-2 py-3 align-top";
 const numeric = `${cell} text-end tabular-nums whitespace-nowrap`;
 
 function SupplierFilters({
   search,
   status,
+  pageSize,
 }: {
   search: string;
+  pageSize: number;
   status?: "all" | "active" | "inactive";
 }) {
   return (
@@ -72,6 +80,8 @@ function SupplierFilters({
           <Link href="/suppliers">{t.clear}</Link>
         </Button>
       )}
+      <PageSizeSelect value={pageSize} />
+      <FilterHint />
     </form>
   );
 }
@@ -124,7 +134,10 @@ export default async function SuppliersPage({ searchParams }: PageProps) {
         </header>
         <div className="overflow-hidden rounded-[var(--radius)] border border-border bg-card">
           <div className="p-4">
-            <SupplierFilters search={directory.search} />
+            <SupplierFilters
+              search={directory.search}
+              pageSize={directory.pageSize}
+            />
           </div>
           {directory.rows.length ? (
             <ul className="divide-y divide-border border-t border-border">
@@ -162,7 +175,10 @@ export default async function SuppliersPage({ searchParams }: PageProps) {
           <ListPager
             path="/suppliers"
             {...directory}
-            filters={{ search: directory.search }}
+            filters={{
+              search: directory.search,
+              pageSize: String(directory.pageSize),
+            }}
           />
         </div>
       </>
@@ -222,65 +238,85 @@ export default async function SuppliersPage({ searchParams }: PageProps) {
           <SupplierFilters
             search={directory.search}
             status={directory.status}
+            pageSize={directory.pageSize}
           />
         </div>
         {directory.rows.length ? (
           <div
-            className="overflow-x-auto border-t border-border"
+            className="overflow-x-auto pin-actions border-t border-border"
             tabIndex={0}
             aria-label={t.title}
             role="region"
           >
-            <table className="w-full min-w-[58rem] text-start text-sm">
+            <table className="w-full  text-start text-sm">
               <caption className="sr-only">{t.title}</caption>
               <thead className="border-b border-border bg-muted/65 text-muted-foreground">
                 <tr>
-                  {[t.supplier, t.contact, t.defaultMine].map((label) => (
-                    <th
-                      key={label}
-                      scope="col"
-                      className={`${cell} text-start font-semibold`}
-                    >
-                      {label}
-                    </th>
-                  ))}
-                  {[t.trucks, t.weight, t.purchased, t.paid, t.payable].map(
+                  <th
+                    scope="col"
+                    className={`${cell} text-start font-semibold`}
+                  >
+                    {filterText.number}
+                  </th>
+                  {[`${t.supplier} / ${t.defaultMine}`, t.contact].map(
                     (label) => (
                       <th
                         key={label}
                         scope="col"
-                        className={`${numeric} font-semibold`}
+                        className={`${cell} text-start font-semibold`}
                       >
                         {label}
                       </th>
                     ),
                   )}
-                  <th
-                    scope="col"
-                    className={`${cell} text-start font-semibold`}
-                  >
-                    {t.status}
-                  </th>
-                  <th scope="col" className="sr-only">
-                    {t.edit}
+                  {[
+                    `${t.trucks} / ${t.weight}`,
+                    t.purchased,
+                    t.paid,
+                    t.payable,
+                  ].map((label) => (
+                    <th
+                      key={label}
+                      scope="col"
+                      className={`${numeric} font-semibold`}
+                    >
+                      {label}
+                    </th>
+                  ))}
+                  <th scope="col" className="p-2">
+                    <span className="sr-only">{t.edit}</span>
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {directory.rows.map((supplier) => (
+                {directory.rows.map((supplier, index) => (
                   <tr key={supplier.id} className="hover:bg-muted/30">
-                    <td className={cell}>
+                    <td
+                      className={`${cell} text-muted-foreground tabular-nums`}
+                    >
+                      {(directory.page - 1) * directory.pageSize + index + 1}
+                    </td>
+                    <td className={`${cell} min-w-36`}>
                       <Link
-                        className="font-semibold hover:underline [overflow-wrap:anywhere]"
-                        href={`/suppliers/${supplier.id}`}
+                        className="font-semibold text-primary hover:underline [overflow-wrap:anywhere]"
+                        href={`/details/suppliers?partyId=${supplier.id}`}
                       >
                         {supplier.name}
                       </Link>
                       <p className="text-xs text-muted-foreground">
-                        {[supplier.code, supplier.city ?? supplier.region]
+                        {[
+                          supplier.code,
+                          supplier.mines[0]?.code,
+                          supplier.city ?? supplier.region,
+                        ]
                           .filter(Boolean)
                           .join(" · ")}
                       </p>
+                      {!supplier.isActive && (
+                        <p className="text-xs font-semibold text-warning">
+                          {t.inactive}
+                        </p>
+                      )}
                     </td>
                     <td className={cell}>
                       <p className="[overflow-wrap:anywhere]">
@@ -292,14 +328,11 @@ export default async function SuppliersPage({ searchParams }: PageProps) {
                         </p>
                       )}
                     </td>
-                    <td className={cell}>
-                      {supplier.mines[0]?.code ?? t.noDefault}
-                    </td>
                     <td className={numeric}>
                       {trucks(supplier.totals?.trucks ?? 0)}
-                    </td>
-                    <td className={numeric}>
-                      {weight(supplier.totals?.weight ?? "0")}
+                      <p className="text-xs text-muted-foreground">
+                        {weight(supplier.totals?.weight ?? "0")}
+                      </p>
                     </td>
                     <td className={numeric}>
                       {money(supplier.totals?.billed ?? "0")}
@@ -310,26 +343,29 @@ export default async function SuppliersPage({ searchParams }: PageProps) {
                     <td className={`${numeric} font-semibold`}>
                       {money(supplier.totals?.balance ?? "0")}
                     </td>
-                    <td className={cell}>
-                      <span
-                        className={`rounded-full px-2 py-1 text-xs font-medium ${supplier.isActive ? "bg-positive/10 text-positive" : "bg-muted text-muted-foreground"}`}
-                      >
-                        {supplier.isActive ? t.active : t.inactive}
-                      </span>
-                    </td>
-                    <td className="p-2 text-end">
-                      <div className="flex items-center justify-end gap-2 whitespace-nowrap font-medium text-primary">
+                    <td className="p-2">
+                      <RowActions>
                         <PartyActions
                           kind="supplier"
                           id={supplier.id}
                           active={supplier.isActive}
                         />
-                        <Button variant="ghost" className="h-8 px-3" asChild>
-                          <Link href={`/suppliers/${supplier.id}`}>
-                            {t.edit}
-                          </Link>
-                        </Button>
-                      </div>
+                        <RowLink
+                          kind="edit"
+                          href={`/suppliers/${supplier.id}`}
+                        />
+                        {can(actor.roleCode, "parties.delete") && (
+                          <ConfirmDelete
+                            compact
+                            kind="supplier"
+                            name={supplier.name}
+                            action={deleteSupplierAction.bind(
+                              null,
+                              supplier.id,
+                            )}
+                          />
+                        )}
+                      </RowActions>
                     </td>
                   </tr>
                 ))}

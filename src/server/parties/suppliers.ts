@@ -6,6 +6,8 @@ import {
   todayBusinessDate,
 } from "../../domain/business-date";
 import { parseMoney } from "../../domain/money";
+import { pageSizes, readPageSize } from "../../domain/page-size";
+import { isPhone, normalizePhone, phoneLength } from "../../domain/phone";
 import { requirePermission } from "../../domain/permissions";
 import {
   requireLivePermission,
@@ -22,6 +24,7 @@ import {
   getPartyRollupTotals,
 } from "../repositories/party-ledger-rollups";
 import { lockOpenBusinessMonths } from "../repositories/periods";
+import { isDeletedParty, listedParty } from "./deleted";
 
 type SupplierErrorCode =
   "invalid" | "missing" | "changed" | "duplicateMine" | "inactiveDefault";
@@ -36,12 +39,15 @@ export class SupplierError extends Error {
   }
 }
 
-export const suppliersPageSize = 8;
-
 const filterSchema = z.object({
   search: z.string().trim().max(100).catch("").default(""),
   status: z.enum(["all", "active", "inactive"]).catch("all").default("all"),
   page: z.coerce.number().int().min(1).max(25_000).catch(1).default(1),
+  pageSize: z
+    .string()
+    .transform(readPageSize)
+    .catch(pageSizes[0])
+    .default(pageSizes[0]),
 });
 
 const mineSelection = {
@@ -89,28 +95,29 @@ function matchingSuppliers(
         )
       )`
     : Prisma.empty;
-  return Prisma.sql`SELECT s.id FROM suppliers AS s WHERE true ${byStatus} ${bySearch}`;
+  return Prisma.sql`SELECT s.id FROM suppliers AS s WHERE ${listedParty("supplier", Prisma.sql`s`)} ${byStatus} ${bySearch}`;
 }
 
 async function supplierPage(
   tx: Prisma.TransactionClient,
   matches: Prisma.Sql,
   requestedPage: number,
+  pageSize: number,
 ) {
   const [count] = await tx.$queryRaw<{ count: bigint }[]>`
     SELECT count(*) FROM (${matches}) AS matches
   `;
   const total = Number(count?.count ?? 0n);
-  const pages = Math.max(1, Math.ceil(total / suppliersPageSize));
+  const pages = Math.max(1, Math.ceil(total / pageSize));
   const page = Math.min(pages, requestedPage);
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT s.id
     FROM (${matches}) AS matches
     JOIN suppliers AS s ON s.id = matches.id
     ORDER BY s.name_key, s.id
-    LIMIT ${suppliersPageSize} OFFSET ${(page - 1) * suppliersPageSize}
+    LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
   `;
-  return { page, pages, total, ids: rows.map(({ id }) => id) };
+  return { page, pages, pageSize, total, ids: rows.map(({ id }) => id) };
 }
 
 export async function listDispatchSuppliers(
@@ -119,13 +126,14 @@ export async function listDispatchSuppliers(
   rawFilter: unknown = {},
 ) {
   requirePermission(actor, "parties.view");
-  const { search, page } = filterSchema.parse(rawFilter);
+  const { search, page, pageSize } = filterSchema.parse(rawFilter);
   return database.$transaction(
     async (tx) => {
       const pager = await supplierPage(
         tx,
         matchingSuppliers(search, "active"),
         page,
+        pageSize,
       );
       const rows = await tx.supplier.findMany({
         where: { id: { in: pager.ids } },
@@ -143,6 +151,7 @@ export async function listDispatchSuppliers(
         rows,
         page: pager.page,
         pages: pager.pages,
+        pageSize,
         total: pager.total,
         search,
       };
@@ -163,7 +172,12 @@ export async function listSuppliers(
   const asOf = todayBusinessDate(now);
   return database.$transaction(
     async (tx) => {
-      const pager = await supplierPage(tx, matches, filter.page);
+      const pager = await supplierPage(
+        tx,
+        matches,
+        filter.page,
+        filter.pageSize,
+      );
       const rows = await tx.supplier.findMany({
         where: { id: { in: pager.ids } },
         orderBy: [...supplierSort],
@@ -184,6 +198,7 @@ export async function listSuppliers(
         rows: rows.map((row) => ({ ...row, totals: byId.get(row.id) })),
         page: pager.page,
         pages: pager.pages,
+        pageSize: filter.pageSize,
         total: pager.total,
         status: filter.status,
         search: filter.search,
@@ -203,7 +218,7 @@ export async function getSupplier(
 ) {
   requirePermission(actor, "parties.manage");
   if (!identifier.safeParse(id).success) return null;
-  return database.supplier.findUnique({
+  const supplier = await database.supplier.findUnique({
     where: { id },
     select: {
       ...supplierIdentity,
@@ -219,6 +234,13 @@ export async function getSupplier(
       },
     },
   });
+  if (
+    supplier &&
+    !supplier.isActive &&
+    (await isDeletedParty(database, "supplier", id))
+  )
+    return null;
+  return supplier;
 }
 
 export type SupplierDetails = NonNullable<
@@ -237,14 +259,11 @@ const supplierFields = z.strictObject({
   name: z.string().trim().min(1).max(160),
   contactPerson: nullableText(120),
   phone: z
-    .union([
-      z.literal(""),
-      z
-        .string()
-        .trim()
-        .regex(/^\+?[\d\s()\-]{7,25}$/),
-    ])
-    .transform((value) => value || null)
+    .string()
+    .trim()
+    .max(phoneLength)
+    .refine(isPhone)
+    .transform(normalizePhone)
     .default(null),
   email: z
     .union([
@@ -318,7 +337,11 @@ async function lockSupplier(tx: Prisma.TransactionClient, supplierId: string) {
     where: { id: supplierId },
     select: { id: true, name: true, isActive: true, updatedAt: true },
   });
-  if (!row) throw new SupplierError("missing");
+  if (
+    !row ||
+    (!row.isActive && (await isDeletedParty(tx, "supplier", supplierId)))
+  )
+    throw new SupplierError("missing");
   return row;
 }
 

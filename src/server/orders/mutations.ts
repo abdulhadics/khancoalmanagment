@@ -81,7 +81,7 @@ type Target = z.output<typeof versionSchema>;
 type OrderRecord = Prisma.OrderGetPayload<{
   include: { currentRevision: true };
 }>;
-type CurrentOrder = OrderRecord & {
+export type CurrentOrder = OrderRecord & {
   currentRevision: NonNullable<OrderRecord["currentRevision"]>;
 };
 type ChangedColumns = Pick<
@@ -658,6 +658,41 @@ export function correctOrder(
   return editFullOrder(database, actor, context, raw, "correct");
 }
 
+// The caller holds the business months, orders, and parties.
+export async function voidLockedOrders(
+  tx: Prisma.TransactionClient,
+  actor: LivePrincipal,
+  context: RequestContext,
+  orders: readonly CurrentOrder[],
+  reason: string,
+) {
+  for (const order of orders) {
+    if (order.status === "POSTED") {
+      const pair = await readLiveOrderPostings(tx, order.id);
+      await reverseOrderPostings(tx, pair, actor.userId, reason);
+    }
+    const updated = await tx.order.update({
+      where: { id: order.id },
+      data: {
+        status: "VOIDED",
+        deletedAt: new Date(),
+        deletedById: actor.userId,
+        deleteReason: reason,
+        updatedById: actor.userId,
+      },
+    });
+    await auditMutation(
+      tx,
+      actor,
+      context,
+      "order.void",
+      order,
+      { ...updated, currentRevision: order.currentRevision },
+      reason,
+    );
+  }
+}
+
 export async function voidOrders(
   database: PrismaClient,
   actor: LivePrincipal,
@@ -714,31 +749,7 @@ export async function voidOrders(
       );
       await lockDispatchParties(tx, current);
 
-      for (const order of current) {
-        if (order.status === "POSTED") {
-          const pair = await readLiveOrderPostings(tx, order.id);
-          await reverseOrderPostings(tx, pair, actor.userId, reason);
-        }
-        const updated = await tx.order.update({
-          where: { id: order.id },
-          data: {
-            status: "VOIDED",
-            deletedAt: new Date(),
-            deletedById: actor.userId,
-            deleteReason: reason,
-            updatedById: actor.userId,
-          },
-        });
-        await auditMutation(
-          tx,
-          actor,
-          context,
-          "order.void",
-          order,
-          { ...updated, currentRevision: order.currentRevision },
-          reason,
-        );
-      }
+      await voidLockedOrders(tx, actor, context, current, reason);
       return { resourceIds: ids };
     },
   );

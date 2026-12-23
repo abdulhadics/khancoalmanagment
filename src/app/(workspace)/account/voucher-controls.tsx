@@ -1,7 +1,10 @@
 "use client";
 
+import { Trash2 } from "lucide-react";
 import { startTransition, useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { rowActionClass } from "@/components/workspace/row-actions";
+import { rowActions } from "@/i18n/messages/row-actions-en";
 import type { PaymentStatus } from "@/generated/prisma/enums";
 import { account as t } from "@/i18n/messages/account-en";
 import { changeVoucher } from "./actions";
@@ -34,11 +37,18 @@ export function VoucherControls({
   );
   const voiding = kind === "void";
   return (
-    <details className="min-w-44">
+    <details className="open:w-full">
       <summary
-        className={`cursor-pointer whitespace-nowrap font-medium ${voiding ? "text-negative" : "text-primary"}`}
+        className={`${rowActionClass(voiding ? "delete" : "edit")} cursor-pointer list-none`}
       >
-        {voiding ? t.voidVoucher : t.updateCheque}
+        {voiding ? (
+          <>
+            <Trash2 size={14} aria-hidden="true" />
+            {rowActions.delete}
+          </>
+        ) : (
+          t.updateCheque
+        )}
       </summary>
       <form
         method="post"

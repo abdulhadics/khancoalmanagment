@@ -118,7 +118,7 @@ test("Sales filters search a large directory and keep the chosen historical cust
     name: /Customer ZZ Historical Foundry 55%/,
   });
   await expect(selected).toBeFocused();
-  await page.getByRole("button", { name: "Apply filters" }).click();
+  await page.getByRole("button", { name: "Search" }).click();
   await expect(page).toHaveURL(new RegExp(`customerId=${customerId}`));
   await expect(selected).toBeVisible();
 
@@ -215,7 +215,10 @@ test("Owner records opening balances and configures company settings", async ({
     .getByRole("textbox", { name: "Customer name", exact: true })
     .fill("Browser Foundry");
   await page
-    .getByRole("textbox", { name: "Opening receivable", exact: true })
+    .getByRole("textbox", {
+      name: "Old balance (customer already owes you)",
+      exact: true,
+    })
     .fill("1500.25");
   await page
     .getByRole("button", { name: "Create customer", exact: true })
@@ -236,7 +239,10 @@ test("Owner records opening balances and configures company settings", async ({
     .getByRole("textbox", { name: "Mine name", exact: true })
     .fill("Browser Shaft");
   await page
-    .getByRole("textbox", { name: "Opening payable (Rs.)", exact: true })
+    .getByRole("textbox", {
+      name: "Old balance (you already owe, Rs.)",
+      exact: true,
+    })
     .fill("4000.50");
   await page
     .getByRole("button", { name: "Create supplier", exact: true })
@@ -346,7 +352,7 @@ test("Owner adds dispatch parties in place and posts an exact-priced truck", asy
   await expect(order).toContainText(/50\.03/);
   await expect(order).toContainText(/20\.01/);
   const slip = await order
-    .getByRole("link", { name: "Preview slip" })
+    .getByRole("link", { name: "View", exact: true })
     .getAttribute("href");
   expect(slip).toBeTruthy();
   const response = await page.request.get(slip!);
@@ -415,7 +421,7 @@ test("Owner adds dispatch parties in place and posts an exact-priced truck", asy
   order = page.getByRole("row", { name: /KCS-901/ });
   await expect(order).toContainText(/20\.01/);
 
-  await order.getByRole("link", { name: "Delete order", exact: true }).click();
+  await order.getByRole("link", { name: "Delete", exact: true }).click();
   await page
     .getByRole("textbox", { name: "Reason for deleting" })
     .fill("Browser test correction");
@@ -534,7 +540,10 @@ test("Owner records a quick receipt and a supplier payment with voucher PDFs", a
     .getByRole("textbox", { name: "Customer name", exact: true })
     .fill("Payment Test Customer");
   await page
-    .getByRole("textbox", { name: "Opening receivable", exact: true })
+    .getByRole("textbox", {
+      name: "Old balance (customer already owes you)",
+      exact: true,
+    })
     .fill("1000.00");
   await page
     .getByRole("button", { name: "Create customer", exact: true })
@@ -547,7 +556,10 @@ test("Owner records a quick receipt and a supplier payment with voucher PDFs", a
     .getByRole("textbox", { name: "Supplier", exact: true })
     .fill("Payment Test Supplier");
   await page
-    .getByRole("textbox", { name: "Opening payable (Rs.)", exact: true })
+    .getByRole("textbox", {
+      name: "Old balance (you already owe, Rs.)",
+      exact: true,
+    })
     .fill("900.00");
   await page
     .getByRole("button", { name: "Create supplier", exact: true })
@@ -636,7 +648,7 @@ test("Owner records a quick receipt and a supplier payment with voucher PDFs", a
   await page.setViewportSize({ width: 1280, height: 720 });
   await customers
     .getByRole("row", { name: /Payment Test Customer/ })
-    .getByRole("link", { name: "Ledger", exact: true })
+    .getByRole("link", { name: "View", exact: true })
     .click();
   await expect(
     page.getByRole("heading", { name: "Customer Details", exact: true }),
@@ -746,7 +758,7 @@ test("customer and supplier directories retain filters on next, previous and dir
   const db = makePrisma(process.env.INTEGRATION_DATABASE_URL!);
   try {
     const user = await db.user.findUniqueOrThrow({ where: { username } });
-    const data = Array.from({ length: 17 }, (_, index) => ({
+    const data = Array.from({ length: 21 }, (_, index) => ({
       code: "PAGER-" + index,
       name: "Directory pager " + index,
       nameKey: "directory pager " + index,
@@ -768,7 +780,7 @@ test("customer and supplier directories retain filters on next, previous and dir
   ]) {
     await page.goto("/" + path + "?" + key + "=Directory+pager&status=active");
     const pager = page.getByRole("navigation", { name: "Pagination" });
-    await expect(page.locator("tbody tr")).toHaveCount(8);
+    await expect(page.locator("tbody tr")).toHaveCount(10);
     await expect(
       pager.getByRole("button", { name: "Previous" }),
     ).toBeDisabled();

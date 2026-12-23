@@ -1,4 +1,8 @@
+import { RowActions, RowLink } from "@/components/workspace/row-actions";
+import { ConfirmDelete } from "@/components/workspace/confirm-delete";
+import { FilterHint } from "@/components/workspace/filter-hint";
 import { ListPager } from "@/components/workspace/list-pager";
+import { PageSizeSelect } from "@/components/workspace/page-size-select";
 import { Decimal } from "decimal.js";
 import { Plus, Search } from "lucide-react";
 import Link from "next/link";
@@ -15,6 +19,8 @@ import {
   type CustomerFilters,
 } from "@/server/customers";
 import { getDatabase } from "@/server/db/client";
+import { filterText } from "@/i18n/messages/filters-en";
+import { deleteCustomerAction } from "../delete-actions";
 
 type FinancialList = Extract<
   Awaited<ReturnType<typeof listCustomers>>,
@@ -87,6 +93,8 @@ function FilterBar({
           <Link href="/customers">{t.clear}</Link>
         </Button>
       )}
+      <PageSizeSelect value={filters.pageSize ?? 10} />
+      <FilterHint />
     </form>
   );
 }
@@ -120,10 +128,16 @@ function Summary({ list }: { list: FinancialList }) {
   );
 }
 
-const metricHeader = "px-4 py-3 text-end font-semibold whitespace-nowrap";
-const metricValue = "px-4 py-4 text-end whitespace-nowrap tabular-nums";
+const metricHeader = "px-2.5 py-3 text-end font-semibold whitespace-nowrap";
+const metricValue = "px-2.5 py-4 text-end whitespace-nowrap tabular-nums";
 
-function FinancialRows({ list }: { list: FinancialList }) {
+function FinancialRows({
+  list,
+  mayDelete,
+}: {
+  list: FinancialList;
+  mayDelete: boolean;
+}) {
   const { rows, preferences } = list;
   const amount = (value: string) => formatCurrency(value, preferences);
   const weight = t.weight(t.weightUnits[preferences.weightUnit]);
@@ -133,11 +147,14 @@ function FinancialRows({ list }: { list: FinancialList }) {
       role="region"
       aria-label={t.title}
       tabIndex={0}
-      className="overflow-x-auto rounded-[var(--radius)] border border-border bg-card"
+      className="overflow-x-auto pin-actions rounded-[var(--radius)] border border-border bg-card"
     >
-      <table className="w-full min-w-226 text-start text-sm">
+      <table className="w-full  text-start text-sm">
         <thead className="border-b border-border bg-muted/55 text-muted-foreground">
           <tr>
+            <th scope="col" className="px-3 py-3 text-start font-semibold">
+              {filterText.number}
+            </th>
             <th
               scope="col"
               className="px-4 py-3 text-start font-semibold whitespace-nowrap"
@@ -152,9 +169,7 @@ function FinancialRows({ list }: { list: FinancialList }) {
             </th>
             <th scope="col" className={metricHeader}>
               {t.trucks}
-            </th>
-            <th scope="col" className={metricHeader}>
-              {weight}
+              <span className="block text-xs font-normal">{weight}</span>
             </th>
             <th scope="col" className={metricHeader}>
               {t.sales}
@@ -165,34 +180,39 @@ function FinancialRows({ list }: { list: FinancialList }) {
             <th scope="col" className={metricHeader}>
               {t.balance}
             </th>
-            <th
-              scope="col"
-              className="px-4 py-3 text-start font-semibold whitespace-nowrap"
-            >
-              {t.status}
-            </th>
             <th scope="col" className="px-3 py-3">
               <span className="sr-only">{t.actions}</span>
             </th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
-          {rows.map((row) => {
+          {rows.map((row, index) => {
             const value = new Decimal(row.activity.balance);
             const exceeds =
               row.creditLimit !== null && value.gt(row.creditLimit);
             return (
               <tr key={row.id} className="align-top hover:bg-muted/30">
-                <th scope="row" className="min-w-44 px-4 py-4 text-start">
-                  <p className="[overflow-wrap:anywhere] font-semibold">
+                <td className="px-3 py-4 text-muted-foreground tabular-nums">
+                  {(list.page - 1) * list.pageSize + index + 1}
+                </td>
+                <th scope="row" className="min-w-36 px-3 py-4 text-start">
+                  <Link
+                    href={`/details/customers?partyId=${row.id}`}
+                    className="[overflow-wrap:anywhere] font-semibold text-primary hover:underline"
+                  >
                     {row.name}
-                  </p>
+                  </Link>
                   <p className="mt-1 text-xs font-normal text-muted-foreground">
                     {row.code}
                     {row.industry && ` · ${row.industry}`}
                   </p>
+                  {!row.isActive && (
+                    <p className="mt-1 text-xs font-semibold text-warning">
+                      {t.inactive}
+                    </p>
+                  )}
                 </th>
-                <td className="min-w-36 px-4 py-4">
+                <td className="min-w-28 px-3 py-4">
                   {[row.contactPerson, row.phone, row.city]
                     .filter(Boolean)
                     .map((field, index) => (
@@ -210,13 +230,13 @@ function FinancialRows({ list }: { list: FinancialList }) {
                     0,
                     preferences.numberFormat,
                   )}
-                </td>
-                <td className={metricValue}>
-                  {formatDecimal(
-                    row.activity.weight,
-                    3,
-                    preferences.numberFormat,
-                  )}
+                  <p className="text-xs text-muted-foreground">
+                    {formatDecimal(
+                      row.activity.weight,
+                      3,
+                      preferences.numberFormat,
+                    )}
+                  </p>
                 </td>
                 <td className={metricValue}>{amount(row.activity.billed)}</td>
                 <td className={metricValue}>{amount(row.activity.settled)}</td>
@@ -230,28 +250,23 @@ function FinancialRows({ list }: { list: FinancialList }) {
                     </p>
                   )}
                 </td>
-                <td className="px-4 py-4">
-                  <span
-                    className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${row.isActive ? "bg-positive/10 text-positive" : "bg-muted text-muted-foreground"}`}
-                  >
-                    {row.isActive ? t.active : t.inactive}
-                  </span>
-                </td>
-                <td className="px-4 py-3 text-end">
-                  <div className="flex items-center justify-end gap-2 whitespace-nowrap font-medium text-primary">
+                <td className="px-3 py-3">
+                  <RowActions>
                     <PartyActions
                       kind="customer"
                       id={row.id}
                       active={row.isActive}
                     />
-                    <Link
-                      href={`/customers/${row.id}`}
-                      className="inline-flex min-h-9 items-center rounded-md px-2 font-semibold text-primary hover:underline"
-                    >
-                      {t.edit}
-                      <span className="sr-only"> {row.name}</span>
-                    </Link>
-                  </div>
+                    <RowLink kind="edit" href={`/customers/${row.id}`} />
+                    {mayDelete && (
+                      <ConfirmDelete
+                        compact
+                        kind="customer"
+                        name={row.name}
+                        action={deleteCustomerAction.bind(null, row.id)}
+                      />
+                    )}
+                  </RowActions>
                 </td>
               </tr>
             );
@@ -302,7 +317,10 @@ export default async function CustomersPage({
               : t.noResults}
           </p>
         ) : list.mode === "financial" ? (
-          <FinancialRows list={list} />
+          <FinancialRows
+            list={list}
+            mayDelete={can(actor.roleCode, "parties.delete")}
+          />
         ) : (
           <ul className="divide-y divide-border rounded-[var(--radius)] border border-border bg-card">
             {list.rows.map((row) => (
@@ -324,7 +342,11 @@ export default async function CustomersPage({
           path="/customers"
           page={list.page}
           pages={list.lastPage}
-          filters={{ q: filters.q, status: filters.status }}
+          filters={{
+            q: filters.q,
+            status: filters.status,
+            pageSize: String(list.pageSize),
+          }}
         />
       </div>
     </>

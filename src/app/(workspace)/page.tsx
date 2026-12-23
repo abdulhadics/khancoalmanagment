@@ -1,3 +1,4 @@
+import { QuickTasks } from "@/components/workspace/quick-tasks";
 import { Coins, Scale, Truck } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -129,8 +130,16 @@ function FinancialPanels({
     { label: t.inHand, value: money(cash.balanceInHand), hint: t.inHandDetail },
     { label: t.purchases, value: money(totals.purchases) },
     { label: t.profit, value: money(totals.profit), hint: "Gross profit" },
-    { label: "Expenses", value: money(data.expenses), hint: "Operational costs" },
-    { label: "Net Profit", value: money(data.netProfit), hint: "Sales profit minus expenses" },
+    {
+      label: "Expenses",
+      value: money(data.expenses),
+      hint: "Operational costs",
+    },
+    {
+      label: "Net Profit",
+      value: money(data.netProfit),
+      hint: "Sales profit minus expenses",
+    },
   ];
   return (
     <>
@@ -264,6 +273,7 @@ export default async function DashboardPage({
         </p>
       )}
       {latestBackup && <BackupStatus latest={latestBackup} showLink />}
+      <QuickTasks role={actor.roleCode} />
       <SummaryCards data={data} />
       {data.scope === "financial" && <FinancialPanels data={data} />}
       <div className={styles.activity}>

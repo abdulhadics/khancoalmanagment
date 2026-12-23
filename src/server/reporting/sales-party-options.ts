@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { requirePermission, type PermissionActor } from "@/domain/permissions";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import { deletedPartyIds, listedParty } from "../parties/deleted";
 
 const inlineLimit = 40;
 const searchLimit = 20;
@@ -25,7 +26,9 @@ async function readCatalog(
   kind: SalesPartyKind,
   selectedId: unknown,
 ): Promise<SalesPartyCatalog> {
+  const hidden = await deletedPartyIds(database, kind);
   const input = {
+    where: { OR: [{ isActive: true }, { id: { notIn: hidden } }] },
     select: selection,
     orderBy: [{ nameKey: "asc" }, { id: "asc" }],
     take: inlineLimit + 1,
@@ -89,8 +92,9 @@ export async function searchSalesPartyCatalog(
     kind === "customer" ? Prisma.sql`customers` : Prisma.sql`suppliers`;
   const rows = await database.$queryRaw<SalesPartyOption[]>`
     SELECT id, name, code
-    FROM ${table}
-    WHERE ${term} = '' OR strpos(name_key, ${term}) > 0 OR strpos(lower(code), ${term}) > 0
+    FROM ${table} AS party
+    WHERE ${listedParty(kind, Prisma.sql`party`)}
+      AND (${term} = '' OR strpos(name_key, ${term}) > 0 OR strpos(lower(code), ${term}) > 0)
     ORDER BY name_key, id
     LIMIT ${searchLimit + 1}
   `;

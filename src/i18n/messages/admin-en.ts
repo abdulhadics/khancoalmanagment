@@ -61,7 +61,7 @@ export const administration = {
     after: "After",
     changes: "Event details",
     apply: "Filter events",
-    reset: "Reset filters",
+    reset: "Show all",
     invalid:
       "Check the filter values and make sure the end date is on or after the start date.",
     empty: "No audit events match these filters.",

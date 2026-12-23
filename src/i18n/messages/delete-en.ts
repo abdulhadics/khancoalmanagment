@@ -2,13 +2,37 @@ export const deleting = {
   cancel: "Cancel",
   confirm: "Delete",
   pending: "Deleting…",
+  confirmAll: "Delete everything",
+  short: "Delete",
+  entries: ({
+    orders,
+    vouchers,
+    deliveries,
+  }: {
+    orders: number;
+    vouchers: number;
+    deliveries: number;
+  }) =>
+    [
+      `${orders} ${orders === 1 ? "order" : "orders"}`,
+      `${vouchers} ${vouchers === 1 ? "receipt or payment" : "receipts or payments"}`,
+      ...(deliveries
+        ? [
+            `${deliveries} ${deliveries === 1 ? "delivery record" : "delivery records"}`,
+          ]
+        : []),
+    ].join(", "),
   customer: {
     action: "Delete customer",
-    help: "This erases the customer permanently. It works only if the customer has no orders, payments, balance, or deliveries.",
+    help: "This removes the customer from every list. If the customer has orders or payments, you are asked once more before they are deleted too.",
+    warning:
+      "They will be deleted with the customer. The orders also leave the suppliers’ accounts, so supplier balances change. This cannot be undone.",
   },
   supplier: {
     action: "Delete supplier",
-    help: "This erases the supplier and its mines permanently. It works only if the supplier has no orders, payments, or balance.",
+    help: "This removes the supplier and its mines from every list. If the supplier has orders or payments, you are asked once more before they are deleted too.",
+    warning:
+      "They will be deleted with the supplier. The orders also leave the customers’ accounts, so customer balances change. This cannot be undone.",
   },
   mine: {
     action: "Delete mine",
@@ -24,12 +48,22 @@ export const deleting = {
   },
   errors: {
     inUse:
-      "This record has entries in the accounts, so it cannot be deleted. Make it inactive instead.",
+      "This record is used by orders, so it cannot be deleted. Make it inactive instead.",
+    changed: "Someone changed these entries just now. Try again.",
     missing: "This record no longer exists.",
-    closed: "This accounting period is locked.",
+    closed:
+      "Some entries are in a locked month. Unlock the month in Settings first.",
     denied: "You do not have permission to delete this record.",
     save: "The record could not be deleted. Try again.",
   },
 } as const;
 
-export type DeleteResult = { error?: keyof typeof deleting.errors };
+export type DeleteEntries = {
+  orders: number;
+  vouchers: number;
+  deliveries: number;
+};
+export type DeleteResult = {
+  error?: keyof typeof deleting.errors;
+  entries?: DeleteEntries;
+};

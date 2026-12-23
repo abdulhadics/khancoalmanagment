@@ -2,12 +2,14 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { PermissionDenied, requirePermission } from "@/domain/permissions";
 import type { PaymentDirection } from "@/generated/prisma/enums";
 import { account, type PaymentErrorCode } from "@/i18n/messages/account-en";
 import {
   createPayment,
+  replacePayment,
   PaymentCommandError,
   transitionCheque,
   voidPayment,
@@ -61,35 +63,44 @@ function refreshAccount() {
 
 export async function recordPayment(
   direction: PaymentDirection,
+  replacedId: string | null,
   _: PaymentFormState,
   form: FormData,
 ): Promise<PaymentFormState> {
   await assertActionOrigin();
   const actor = await requireActor();
+  if (replacedId !== null && !z.uuid().safeParse(replacedId).success)
+    return { issue: { code: "invalid" } };
   const date = text(form, "businessDate");
+  let correctedId: string;
   try {
-    const result = await createPayment(
-      getDatabase(),
-      actor,
-      await getRequestContext(),
-      {
-        key: text(form, "key"),
-        direction,
-        businessDate: date,
-        partyId: text(form, "partyId"),
-        bankId: text(form, "bankId"),
-        method: text(form, "method"),
-        amount: text(form, "amount"),
-        referenceNo: text(form, "referenceNo"),
-        notes: text(form, "notes"),
-        confirmAdvance: form.has("confirmAdvance"),
-      },
-    );
+    const db = getDatabase();
+    const context = await getRequestContext();
+    const fields = {
+      key: text(form, "key"),
+      direction,
+      businessDate: date,
+      partyId: text(form, "partyId"),
+      bankId: text(form, "bankId"),
+      method: text(form, "method"),
+      amount: text(form, "amount"),
+      referenceNo: text(form, "referenceNo"),
+      notes: text(form, "notes"),
+      confirmAdvance: form.has("confirmAdvance"),
+    };
+    const result =
+      replacedId === null
+        ? await createPayment(db, actor, context, fields)
+        : await replacePayment(db, actor, context, replacedId, fields);
     refreshAccount();
-    return { saved: { id: result.paymentId, key: randomUUID(), date } };
+    // The replaced voucher can no longer be edited, so leave its page.
+    if (replacedId === null)
+      return { saved: { id: result.paymentId, key: randomUUID(), date } };
+    correctedId = result.paymentId;
   } catch (error) {
     return failure(error);
   }
+  redirect(`/account?corrected=${correctedId}#account-transactions`);
 }
 
 export async function changeVoucher(

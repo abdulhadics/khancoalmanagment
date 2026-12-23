@@ -10,13 +10,16 @@ const moneyLimit = new ExactDecimal("1000000000000");
 const weightLimit = new ExactDecimal("1000000000");
 const rateLimit = new ExactDecimal("10000000000");
 const decimalText = /^-?\d+(?:\.\d+)?$/;
+// 50,000 and 1,00,000 are both written with separators in daily use.
+const groupedText = /^-?\d{1,3}(?:,\d{2,3})*,\d{3}(?:\.\d+)?$/;
 
 function parseDecimal(
-  input: string,
+  text: string,
   scale: number,
   limit: Decimal,
   field: string,
 ): Decimal {
+  const input = groupedText.test(text) ? text.replaceAll(",", "") : text;
   if (input.length > 64 || input !== input.trim() || !decimalText.test(input)) {
     throw new RangeError(`${field} must be a decimal string.`);
   }

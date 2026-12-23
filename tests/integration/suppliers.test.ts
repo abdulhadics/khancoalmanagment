@@ -11,7 +11,6 @@ import {
   listDispatchSuppliers,
   listSuppliers,
   mutateSupplier,
-  suppliersPageSize,
 } from "../../src/server/parties/suppliers";
 import { PeriodLockedError } from "../../src/server/repositories/periods";
 
@@ -226,7 +225,7 @@ describe("suppliers and mine directory", () => {
     const suffix = randomUUID().slice(0, 8);
     const search = `Pager ${suffix}`;
     await database.supplier.createMany({
-      data: Array.from({ length: suppliersPageSize + 3 }, (_, index) => ({
+      data: Array.from({ length: 10 + 3 }, (_, index) => ({
         code: `PAGE-${suffix}-${index}`,
         name: `${search} ${String(index).padStart(2, "0")}`,
         nameKey: `${search.toLowerCase()} ${String(index).padStart(2, "0")}`,
@@ -240,11 +239,11 @@ describe("suppliers and mine directory", () => {
       page: 2,
     });
     expect(first.page).toBe(1);
-    expect(first.rows).toHaveLength(suppliersPageSize);
+    expect(first.rows).toHaveLength(10);
     expect(second.page).toBe(2);
     expect(second.rows).toHaveLength(3);
     expect(
       new Set([...first.rows, ...second.rows].map(({ id }) => id)).size,
-    ).toBe(suppliersPageSize + 3);
+    ).toBe(10 + 3);
   });
 });

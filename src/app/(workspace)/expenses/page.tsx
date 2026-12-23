@@ -1,9 +1,12 @@
+import { notFound } from "next/navigation";
+import { FilterHint } from "@/components/workspace/filter-hint";
+import { filterText } from "@/i18n/messages/filters-en";
 import { DollarSign, Filter, ReceiptText } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { todayBusinessDate } from "@/domain/business-date";
 import { formatCurrency } from "@/domain/number-display";
-import { can, requirePermission } from "@/domain/permissions";
+import { can } from "@/domain/permissions";
 import { expenses as t } from "@/i18n/messages/expenses-en";
 import { requireActor } from "@/server/auth/request-context";
 import { getDatabase } from "@/server/db/client";
@@ -20,7 +23,7 @@ export default async function ExpensesPage({
   searchParams: Promise<Query>;
 }) {
   const [actor, query] = await Promise.all([requireActor(), searchParams]);
-  requirePermission(actor, "expenses.view");
+  if (!can(actor.roleCode, "expenses.view")) notFound();
 
   const database = getDatabase();
   const today = todayBusinessDate();
@@ -150,19 +153,20 @@ export default async function ExpensesPage({
         <div className="flex gap-2">
           <Button type="submit" variant="outline" className="flex items-center gap-1.5">
             <Filter size={15} />
-            <span>Apply</span>
+            <span>{filterText.apply}</span>
           </Button>
           {(filters.category || filters.from || filters.to || filters.deleted) && (
             <Button asChild variant="outline">
-              <Link href="/expenses">Reset</Link>
+              <Link href="/expenses">{filterText.clear}</Link>
             </Button>
           )}
         </div>
+        <FilterHint />
       </form>
 
       {/* Table */}
       <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto pin-actions">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border bg-muted/40 text-xs font-semibold text-muted-foreground">
               <tr>

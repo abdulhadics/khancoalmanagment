@@ -19,6 +19,15 @@ type Props = {
   preferences: Preferences;
   initialKey: string;
   initialParty?: string;
+  initialAmount?: string;
+  initialNotes?: string;
+  editing?: {
+    id: string;
+    date: string;
+    method: PaymentMethod;
+    bankId: string;
+    referenceNo: string;
+  };
   showHeading?: boolean;
   managesBankAccounts?: boolean;
 };
@@ -30,7 +39,7 @@ const label = "grid min-w-0 content-start gap-1 text-sm font-semibold";
 export function PaymentForm(props: Props) {
   const [initialKey] = useState(props.initialKey);
   const [state, action, pending] = useActionState(
-    recordPayment.bind(null, props.direction),
+    recordPayment.bind(null, props.direction, props.editing?.id ?? null),
     {},
   );
   return (
@@ -50,6 +59,7 @@ export function PaymentForm(props: Props) {
           </PreviewLink>
         </p>
       )}
+
       <PaymentDraft
         key={state.saved?.key ?? initialKey}
         {...props}
@@ -67,6 +77,9 @@ function PaymentDraft({
   options,
   preferences,
   initialParty,
+  initialAmount = "",
+  initialNotes = "",
+  editing,
   showHeading = true,
   managesBankAccounts = false,
   requestKey,
@@ -83,9 +96,11 @@ function PaymentDraft({
   const [partyId, setPartyId] = useState(
     options.parties.some(({ id }) => id === initialParty) ? initialParty! : "",
   );
-  const [date, setDate] = useState(options.businessDate);
-  const [method, setMethod] = useState<PaymentMethod>("CASH");
-  const [bank, setBank] = useState("");
+  const [date, setDate] = useState(editing?.date ?? options.businessDate);
+  const [method, setMethod] = useState<PaymentMethod>(
+    editing?.method ?? "CASH",
+  );
+  const [bank, setBank] = useState(editing?.bankId ?? "");
   const [lookup, setLookup] = useState<{
     id: string;
     businessDate: string;
@@ -288,6 +303,7 @@ function PaymentDraft({
           {t.amount}
           <input
             name="amount"
+            defaultValue={initialAmount}
             className={inputClass}
             inputMode="decimal"
             maxLength={64}
@@ -299,6 +315,7 @@ function PaymentDraft({
           {t.reference}
           <input
             name="referenceNo"
+            defaultValue={editing?.referenceNo}
             className={inputClass}
             maxLength={100}
             required={referenceRequired}
@@ -309,6 +326,7 @@ function PaymentDraft({
           {t.notes}
           <textarea
             name="notes"
+            defaultValue={initialNotes}
             className={`${inputClass} py-2`}
             rows={2}
             maxLength={1500}
@@ -330,7 +348,13 @@ function PaymentDraft({
         </p>
       )}
       <Button type="submit" disabled={pending || missingAccount}>
-        {pending ? t.saving : receiving ? t.postReceipt : t.postPayment}
+        {pending
+          ? t.saving
+          : editing
+            ? t.saveCorrection
+            : receiving
+              ? t.postReceipt
+              : t.postPayment}
       </Button>
     </form>
   );

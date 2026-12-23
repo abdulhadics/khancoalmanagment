@@ -194,6 +194,33 @@ export async function readAccountWorkspace(
   );
 }
 
+export async function readEditableVoucher(
+  database: PrismaClient,
+  actor: PermissionActor,
+  id: string,
+) {
+  requirePermission(actor, "account.void");
+  if (!z.uuid().safeParse(id).success) return null;
+  const voucher = await database.payment.findUnique({
+    where: { id },
+    select: voucherFields,
+  });
+  if (!voucher || !["POSTED", "RECEIVED"].includes(voucher.status)) return null;
+  return {
+    id: voucher.id,
+    voucherNo: voucher.voucherNo,
+    status: voucher.status,
+    direction: voucher.direction,
+    partyId: (voucher.customer ?? voucher.supplier)?.id ?? "",
+    date: voucher.businessDate.toISOString().slice(0, 10),
+    method: voucher.method,
+    bankId: voucher.bankId ?? "",
+    referenceNo: voucher.referenceNo ?? "",
+    amount: voucher.amount.toFixed(2),
+    notes: voucher.notes ?? "",
+  };
+}
+
 function optionDate(input = todayBusinessDate()) {
   parseBusinessDate(input);
   if (input > todayBusinessDate())
