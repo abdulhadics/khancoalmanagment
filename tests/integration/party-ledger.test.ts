@@ -239,6 +239,19 @@ describe("party reports on PostgreSQL", () => {
       totals: report.totals,
     });
     expect(exported.rows).toHaveLength(12);
+    const outstanding = await readPartySummaryReport(
+      database,
+      "customer",
+      { ...filters, outstanding: true, page: 99 },
+      30,
+    );
+    expect(outstanding.matchedCount).toBeGreaterThan(0);
+    expect(outstanding.matchedCount).toBeLessThan(12);
+    expect(outstanding.totals.closingBalance).toBe("115.43");
+    expect(
+      outstanding.rows.every((row) => Number(row.closingBalance) > 0),
+    ).toBe(true);
+    expect(outstanding.rows.some((row) => row.id === advance.id)).toBe(false);
 
     for (const [kind, id] of [
       ["customer", customerId],

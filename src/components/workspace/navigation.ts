@@ -43,6 +43,8 @@ export const primaryMenu: MenuItem[] = [
     ],
   },
   { href: "/account", label: nav.account, icon: Wallet },
+  { href: "/reports/receivables", label: "Receivables", icon: HandCoins },
+  { href: "/reports/payables", label: "Payables", icon: ReceiptText },
   { href: "/expenses", label: nav.expenses, icon: ReceiptText },
   { href: "/deliveries", label: nav.deliveries, icon: PackageCheck },
   {

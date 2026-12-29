@@ -697,6 +697,27 @@ test("Owner records a quick receipt and a supplier payment with voucher PDFs", a
     await expect(page.getByText(total).first()).toBeVisible();
   }
 
+  for (const [path, title, party, balance] of [
+    ["receivables", "Receivables", "Payment Test Customer", /874\.75/],
+    ["payables", "Payables", "Payment Test Supplier", /600\.00/],
+  ] as const) {
+    await page.goto(`/reports/${path}?q=${encodeURIComponent(party)}`);
+    await expect(
+      page.getByRole("heading", { name: title, exact: true }),
+    ).toBeVisible();
+    await expect(page.getByLabel("Balance", { exact: true })).toHaveValue("1");
+    await expect(
+      page.getByRole("row", { name: new RegExp(party) }),
+    ).toContainText(balance);
+    const exportUrl = await page
+      .getByRole("link", { name: "Export CSV", exact: true })
+      .getAttribute("href");
+    expect(exportUrl).toContain("outstanding=1");
+    const csv = await page.request.get(exportUrl!);
+    expect(csv.ok()).toBe(true);
+    expect(await csv.text()).toContain(party);
+  }
+
   const accountUrl = `/account?pay=${supplierId}#supplier-payment`;
   await page.goto(accountUrl);
   const payment = page.getByRole("region", { name: "Supplier payment" });

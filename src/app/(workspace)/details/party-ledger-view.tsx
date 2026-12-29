@@ -1,3 +1,4 @@
+import { account } from "@/i18n/messages/account-en";
 import {
   RowActions,
   RowLink,
@@ -364,6 +365,11 @@ function LedgerTable({
                     ? t.activity.CUSTOMER_ADJUSTMENT
                     : t.activity[row.kind]}
                 </span>
+                {row.paymentMethod && row.paymentMethod !== "ADJUSTMENT" && (
+                  <span className="block font-normal text-muted-foreground">
+                    {account.methods[row.paymentMethod]}
+                  </span>
+                )}
                 {row.isReversal && (
                   <p className="text-xs text-warning">{t.reversal}</p>
                 )}

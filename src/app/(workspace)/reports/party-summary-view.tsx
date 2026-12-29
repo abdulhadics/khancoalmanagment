@@ -52,6 +52,9 @@ function reportUrl(
   if (extra.partyId) {
     query.set("partyId", extra.partyId);
   } else {
+    if (filters.outstanding) query.set("outstanding", "1");
+    else if (path === "/reports/receivables" || path === "/reports/payables")
+      query.set("outstanding", "0");
     if (filters.q) query.set("q", filters.q);
     if (extra.format) query.set("format", extra.format);
     else {
@@ -65,7 +68,9 @@ function reportUrl(
 function SummaryFilters({
   path,
   filters,
+  credit,
 }: {
+  credit: boolean;
   path: string;
   filters: PartySummaryFilters;
 }) {
@@ -124,7 +129,21 @@ function SummaryFilters({
           </div>
         </MoreFilters>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {credit && (
+          <div className="flex items-center gap-2 text-sm">
+            <label htmlFor="report-balance">Balance</label>
+            <select
+              id="report-balance"
+              name="outstanding"
+              defaultValue={filters.outstanding ? "1" : "0"}
+              className={field}
+            >
+              <option value="1">Outstanding only</option>
+              <option value="0">All balances</option>
+            </select>
+          </div>
+        )}
         <Button type="submit">{common.apply}</Button>
         <Button variant="ghost" asChild>
           <Link href={path}>{common.reset}</Link>
@@ -341,14 +360,28 @@ function SummaryTable({
 export async function PartySummaryView({
   kind,
   query,
+  credit = false,
 }: {
+  credit?: boolean;
   kind: LedgerParty;
   query: Query;
 }) {
   const actor = await requireActor();
   if (!can(actor.roleCode, "reports.view")) notFound();
-  const path = `/reports/${kind}s`;
+  const reportPath = `/reports/${kind}s`;
+  const path = credit
+    ? kind === "customer"
+      ? "/reports/receivables"
+      : "/reports/payables"
+    : reportPath;
+  if (credit && query.outstanding === undefined)
+    query = { ...query, outstanding: "1" };
   const labels = t[kind];
+  const title = credit
+    ? kind === "customer"
+      ? "Receivables"
+      : "Payables"
+    : labels.title;
   let invalidPeriod = false;
   let filters: PartySummaryFilters;
   try {
@@ -383,13 +416,15 @@ export async function PartySummaryView({
       choices={report?.rows.map((row) => row.id) ?? []}
     >
       <header className="page-heading flex flex-wrap items-end justify-between gap-3">
-        <h1>{labels.title}</h1>
+        <h1>{title}</h1>
         {report && exportsAllowed && (
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline">
               <SalesExportLink
                 print={labels.title}
-                href={reportUrl(`${path}/export`, filters, { format: "pdf" })}
+                href={reportUrl(`${reportPath}/export`, filters, {
+                  format: "pdf",
+                })}
               >
                 <Printer size={16} aria-hidden="true" />
                 {common.pdf}
@@ -397,7 +432,9 @@ export async function PartySummaryView({
             </Button>
             <Button asChild variant="outline">
               <SalesExportLink
-                href={reportUrl(`${path}/export`, filters, { format: "csv" })}
+                href={reportUrl(`${reportPath}/export`, filters, {
+                  format: "csv",
+                })}
               >
                 <FileDown size={16} aria-hidden="true" />
                 {common.csv}
@@ -407,7 +444,7 @@ export async function PartySummaryView({
         )}
       </header>
       <div className="grid gap-4">
-        <SummaryFilters path={path} filters={filters} />
+        <SummaryFilters credit={credit} path={path} filters={filters} />
         {report ? (
           <>
             <PartySummaryCards kind={kind} report={report} />

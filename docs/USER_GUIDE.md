@@ -79,3 +79,21 @@ Choose a month or year and give a reason before locking or reopening it. A year 
 Use **Accounting integrity** to compare postings to their orders and vouchers or check a party's closing balance. The results identify records to investigate without modifying them.
 
 Use **Download backup** to create an encrypted database archive. Recent jobs show their dates, status, and archive checksums. The Owner dashboard warns when a successful backup is missing or more than 48 hours old. Follow the [backup and recovery procedure](BACKUP_RESTORE.md) when restoring.
+
+## Credit sales and supplier dues
+
+Use **Receivables** to see what customers owe you. Use **Payables** to see what you owe suppliers. Both screens open with **Outstanding only** selected. Choose **All balances** to include settled accounts and advances. Search by party name or code, set a reporting period if needed, and select **Search**. The closing balance includes earlier activity through the end date. The sales, purchases, receipts, payments, and tonnage columns show movement within the selected period.
+
+### Customer credit and receipts
+
+1. In **Order Entry**, create the order with the customer, supplier, mine, dispatch date, net weight, and both rates. Post the order with pricing so the sale reaches the customer ledger.
+2. Open **Receivables** and find the customer. Use the row's account action to record a receipt. Enter the actual date and amount received, then choose Cash, Cheque, or the applicable payment method. Choose the account and enter the reference when applicable.
+3. Use **View** or **Ledger** on the customer row to see individual sales and receipts. The statement shows dates, weight, sell rate, order value, payment method for receipts, and running balance. For example, a Rs. 50,000 sale followed by a Rs. 20,000 receipt leaves Rs. 30,000 due before any other activity.
+
+### Supplier credit and payments
+
+1. Post the order with the correct supplier, mine, weight, and purchase rate. The purchase value goes to the supplier ledger.
+2. Open **Payables**, find the supplier, and use the row's account action to record the amount paid. Enter the date, method, account, and cheque or bank reference as applicable.
+3. Open **View** or **Ledger** to see the purchase entries and payments. The statement shows the mine, purchase rate, tonnage, amount, payment method, and running balance. For example, a Rs. 40,000 purchase followed by a Rs. 15,000 payment leaves Rs. 25,000 payable before any other activity.
+
+Receipts and payments reduce the party's balance. The payment method belongs to the receipt or payment entry. One sale or purchase can be followed by multiple payments, and the running balance reflects the party's full activity. Check cheque status in **Account** and use the voucher for its reference and status. Use **Export CSV** or **Preview / Print** to export the current list, or check specific rows before exporting.

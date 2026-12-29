@@ -10,7 +10,7 @@ import { partyLedgerRollupQuery } from "../repositories/party-ledger-rollups";
 import { readDocumentDisplayPreferences } from "../settings/company";
 
 type ReportQuery = Parameters<typeof parsePartyLedgerFilters>[0];
-export type PartySummaryFilters = Pick<
+export type PartySummaryFilters = { outstanding?: boolean } & Pick<
   PartyLedgerFilters,
   "period" | "year" | "month" | "from" | "to" | "q" | "page" | "pageSize"
 >;
@@ -21,7 +21,11 @@ export function parsePartySummaryFilters(
 ): PartySummaryFilters {
   const { period, year, month, from, to, q, page, pageSize } =
     parsePartyLedgerFilters(query, now);
-  return { period, year, month, from, to, q, page, pageSize };
+  const outstanding =
+    (query instanceof URLSearchParams
+      ? query.get("outstanding")
+      : query?.outstanding) === "1";
+  return { period, year, month, from, to, q, page, pageSize, outstanding };
 }
 
 export function parseSinglePartyReportFilters(
@@ -107,6 +111,9 @@ export async function readPartySummaryReport(
     : Prisma.empty;
   const selection = Prisma.sql`SELECT party.id, party.code, party.name, party.name_key, party.is_active ${lookup} ${selectedFilter}`;
   const scope = partyReportScope(kind, selection, filters.period);
+  const outstanding = filters.outstanding
+    ? Prisma.sql`WHERE closing > 0`
+    : Prisma.empty;
   const [[total], preferences] = await Promise.all([
     tx.$queryRaw<
       Array<RawMetrics<PartySummaryMetrics> & { partyCount: bigint }>
@@ -122,7 +129,7 @@ export async function readPartySummaryReport(
         ROUND(COALESCE(SUM(closing), 0), 2)::text AS "closingBalance",
         ROUND(COALESCE(SUM(GREATEST(closing, 0)), 0), 2)::text AS pending,
         ROUND(COALESCE(SUM(GREATEST(-closing, 0)), 0), 2)::text AS advance
-      FROM balances
+      FROM balances ${outstanding}
     `),
     readDocumentDisplayPreferences(tx),
   ]);
@@ -133,7 +140,7 @@ export async function readPartySummaryReport(
   const pageSelection = Prisma.sql`${selection} ORDER BY party.name_key, party.id LIMIT ${exportLimit ?? filters.pageSize} OFFSET ${(page - 1) * filters.pageSize}`;
   const rows = matchedCount
     ? await tx.$queryRaw<RawMetrics<PartySummaryRow>[]>(Prisma.sql`
-    ${partyReportScope(kind, pageSelection, filters.period)}
+    ${filters.outstanding ? scope : partyReportScope(kind, pageSelection, filters.period)}
     SELECT id, code, name, is_active AS "isActive", trucks,
       ROUND(weight, 3)::text AS weight,
       ROUND(opening, 2)::text AS "openingBalance",
@@ -144,7 +151,8 @@ export async function readPartySummaryReport(
       ROUND(closing, 2)::text AS "closingBalance",
       ROUND(GREATEST(closing, 0), 2)::text AS pending,
       ROUND(GREATEST(-closing, 0), 2)::text AS advance
-    FROM balances ORDER BY name_key, id
+    FROM balances ${outstanding} ORDER BY name_key, id
+    ${filters.outstanding ? Prisma.sql`LIMIT ${exportLimit ?? filters.pageSize} OFFSET ${(page - 1) * filters.pageSize}` : Prisma.empty}
   `)
     : [];
   const totals: PartySummaryMetrics = {
